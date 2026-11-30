@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PEMERIKSAAN LEMBAR JAWABAN SISWA DENGAN PAK ZUL</title>
-  <link rel="icon" type="image/png" href="assets/app-icon.png" />
-  <link rel="apple-touch-icon" href="assets/app-icon.png" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link id="faviconLink" rel="icon" type="image/png" href="assets/app-icon.png" />
+  <link id="appleIconLink" rel="apple-touch-icon" href="assets/app-icon.png" />
+  <link id="mainCssLink" rel="stylesheet" href="css/styles.css" onerror="this.onerror=null;this.href='styles.css';" />
   <script>
     try {
       var t = localStorage.getItem('periksaljk_theme');
@@ -28,13 +28,58 @@
   <script src="js/exporter.js" defer></script>
   <script src="js/demo-generator.js" defer></script>
   <script src="js/app.js" defer></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      if (window.PeriksaLJK && window.PeriksaLJK.grading) return;
+      var css = document.getElementById('mainCssLink');
+      if (css && css.getAttribute('href') !== 'styles.css') css.href = 'styles.css';
+      var fav = document.getElementById('faviconLink');
+      if (fav) fav.href = 'app-icon.png';
+      var appleFav = document.getElementById('appleIconLink');
+      if (appleFav) appleFav.href = 'app-icon.png';
+      var logo = document.querySelector('.brand-logo-img');
+      if (logo) logo.src = 'app-icon.png';
+
+      function loadScript(src, asyncFlag) {
+        return new Promise(function (resolve, reject) {
+          var s = document.createElement('script');
+          s.src = src;
+          if (asyncFlag) s.async = true;
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
+
+      loadScript('opencv.js', true).catch(function () {});
+      var seq = [
+        'xlsx.full.min.js',
+        'jspdf.umd.min.js',
+        'jspdf.plugin.autotable.min.js',
+        'omr-layout.js',
+        'grading.js',
+        'omr-processor.js',
+        'pdf-template.js',
+        'overlay.js',
+        'camera.js',
+        'exporter.js',
+        'demo-generator.js',
+        'app.js'
+      ];
+      seq.reduce(function (p, src) {
+        return p.then(function () { return loadScript(src, false); });
+      }, Promise.resolve()).catch(function (err) {
+        console.error('Gagal memuat file aplikasi:', err);
+      });
+    });
+  </script>
 </head>
 <body>
   <!-- Header -->
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <img class="brand-logo brand-logo-img" src="assets/app-icon.png" alt="Ikon Aplikasi Pak Zul" />
+        <img class="brand-logo brand-logo-img" src="assets/app-icon.png" onerror="this.onerror=null;this.src='app-icon.png';" alt="Ikon Aplikasi Pak Zul" />
         <div>
           <h1 class="brand-title">PEMERIKSAAN LEMBAR JAWABAN SISWA DENGAN PAK ZUL</h1>
           <p class="brand-subtitle">Aplikasi Koreksi Pilihan Ganda Otomatis • 100% MANTAP</p>
