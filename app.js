@@ -94,6 +94,7 @@
     cameraVideo: document.getElementById('cameraVideo'),
     cameraStudentName: document.getElementById('cameraStudentName'),
     cameraErrorMsg: document.getElementById('cameraErrorMsg'),
+    cameraFallbackBtn: document.getElementById('cameraFallbackBtn'),
     btnCapturePhoto: document.getElementById('btnCapturePhoto'),
 
     detailModal: document.getElementById('detailModal'),
@@ -103,7 +104,11 @@
     detailStudentNameInput: document.getElementById('detailStudentNameInput'),
     detailMiniStats: document.getElementById('detailMiniStats'),
     filterPills: Array.from(document.querySelectorAll('.filter-pill')),
-    manualCorrectionList: document.getElementById('manualCorrectionList')
+    manualCorrectionList: document.getElementById('manualCorrectionList'),
+
+    templateModal: document.getElementById('templateModal'),
+    autoTemplateDesc: document.getElementById('autoTemplateDesc'),
+    btnDownloadAutoTemplate: document.getElementById('btnDownloadAutoTemplate')
   };
 
   function showToast(message, type = 'info') {
@@ -765,6 +770,7 @@
 
   async function openCameraModal() {
     el.cameraErrorMsg.classList.add('hidden');
+    if (el.cameraFallbackBtn) el.cameraFallbackBtn.classList.add('hidden');
     el.cameraStudentName.value = '';
     el.cameraModal.classList.remove('hidden');
     try {
@@ -772,6 +778,7 @@
     } catch (err) {
       el.cameraErrorMsg.textContent = err.message;
       el.cameraErrorMsg.classList.remove('hidden');
+      if (el.cameraFallbackBtn) el.cameraFallbackBtn.classList.remove('hidden');
     }
   }
 
@@ -813,16 +820,28 @@
     el.btnToStep3.addEventListener('click', () => goToStep(3));
     el.btnBackToStep2.addEventListener('click', () => goToStep(2));
 
-    const downloadTemplate = () => {
+    const openTemplateModal = () => {
+      const optsText = state.exam.optionCount === 5 ? 'A–E' : 'A–D';
+      el.autoTemplateDesc.textContent = `Otomatis disesuaikan untuk ${state.exam.questionCount} soal (${optsText}) dari menu Atur Ujian.`;
+      el.templateModal.classList.remove('hidden');
+    };
+    const closeTemplateModal = () => {
+      el.templateModal.classList.add('hidden');
+    };
+    el.btnDownloadTemplateTop.addEventListener('click', openTemplateModal);
+    el.btnDownloadTemplateStep1.addEventListener('click', openTemplateModal);
+    document.querySelectorAll('[data-close-template]').forEach((node) => {
+      node.addEventListener('click', closeTemplateModal);
+    });
+    el.btnDownloadAutoTemplate.addEventListener('click', () => {
       try {
         generateAnswerSheetPdf(state.exam);
-        showToast('Template Lembar Jawaban PDF berhasil dibuat.', 'success');
+        closeTemplateModal();
+        showToast('Template LJK Otomatis PDF berhasil dibuat.', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
-    };
-    el.btnDownloadTemplateTop.addEventListener('click', downloadTemplate);
-    el.btnDownloadTemplateStep1.addEventListener('click', downloadTemplate);
+    });
 
     [el.inputTeacherName, el.inputExamName, el.inputClassName, el.inputSubject].forEach((input) => {
       input.addEventListener('change', handleExamSettingChange);
@@ -850,6 +869,9 @@
       e.target.value = '';
     });
     el.fileInputCamera.addEventListener('change', (e) => {
+      if (!el.cameraModal.classList.contains('hidden')) {
+        closeCameraModal();
+      }
       handleFileList(e.target.files);
       e.target.value = '';
     });
@@ -957,6 +979,7 @@
       if (e.key === 'Escape') {
         if (!el.cameraModal.classList.contains('hidden')) closeCameraModal();
         if (!el.detailModal.classList.contains('hidden')) closeDetailModal();
+        if (!el.templateModal.classList.contains('hidden')) closeTemplateModal();
       }
     });
   }
