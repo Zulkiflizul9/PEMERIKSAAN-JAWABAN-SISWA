@@ -2,7 +2,7 @@
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>PEMERIKSAAN LEMBAR JAWABAN SISWA DENGAN PAK ZUL</title>
   <link id="faviconLink" rel="icon" type="image/png" href="assets/app-icon.png" />
   <link id="appleIconLink" rel="apple-touch-icon" href="assets/app-icon.png" />
@@ -442,6 +442,9 @@
           </div>
         </div>
         <p id="cameraErrorMsg" class="error-banner hidden"></p>
+        <label id="cameraFallbackBtn" class="btn btn-secondary hidden" for="fileInputCamera">
+          📱 Buka Kamera Bawaan HP
+        </label>
       </div>
       <div class="modal-footer">
         <button class="btn btn-outline" type="button" data-close-camera>Tutup</button>
@@ -495,6 +498,56 @@
       <div class="modal-footer">
         <span class="muted">Perubahan jawaban otomatis menghitung ulang nilai dan menyimpan ke browser.</span>
         <button class="btn btn-primary" type="button" data-close-detail>Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: TEMPLATE PDF ==================== -->
+  <div id="templateModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="templateModalTitle">
+    <div class="modal-backdrop" data-close-template></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="templateModalTitle">📄 Menu Template Lembar Jawaban (PDF)</h3>
+          <small class="muted">Pilih template resmi sekolah atau template LJK otomatis (4 penanda sudut).</small>
+        </div>
+        <button class="btn-icon" type="button" data-close-template aria-label="Tutup menu template">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="template-choice-list">
+          <div class="template-choice-card is-featured">
+            <div class="template-choice-info">
+              <span class="badge badge-success">Template Resmi Sekolah</span>
+              <h4>LEMBAR JAWABAN PILIHAN GANDA FIX.pdf</h4>
+              <p class="muted">Format resmi SMAN 1 Dampal Selatan (30 soal, opsi A–E) siap cetak.</p>
+            </div>
+            <div class="template-choice-actions">
+              <a id="btnViewFixedTemplate" class="btn btn-outline" href="LEMBAR%20JAWABAN%20PILIHAN%20GANDA%20FIX.pdf" target="_blank" rel="noopener">
+                👁️ Lihat PDF
+              </a>
+              <a id="btnDownloadFixedTemplate" class="btn btn-primary" href="LEMBAR%20JAWABAN%20PILIHAN%20GANDA%20FIX.pdf" download="LEMBAR JAWABAN PILIHAN GANDA FIX.pdf">
+                ⬇️ Unduh PDF
+              </a>
+            </div>
+          </div>
+
+          <div class="template-choice-card">
+            <div class="template-choice-info">
+              <span class="badge badge-neutral">Untuk Pemindaian Kamera Otomatis</span>
+              <h4>Template LJK Otomatis (4 Penanda Sudut)</h4>
+              <p class="muted" id="autoTemplateDesc">Menyesuaikan jumlah soal &amp; opsi dari menu Atur Ujian.</p>
+            </div>
+            <div class="template-choice-actions">
+              <button id="btnDownloadAutoTemplate" class="btn btn-secondary" type="button">
+                🖨️ Buat &amp; Unduh LJK Otomatis
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted">Gunakan tombol Unduh PDF untuk menyimpan file ke perangkat Anda.</span>
+        <button class="btn btn-outline" type="button" data-close-template>Tutup</button>
       </div>
     </div>
   </div>
