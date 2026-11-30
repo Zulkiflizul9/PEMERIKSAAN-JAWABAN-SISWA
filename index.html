@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PEMERIKSAAN LEMBAR JAWABAN SISWA DENGAN PAK ZUL</title>
+  <link rel="icon" type="image/png" href="assets/app-icon.png" />
+  <link rel="apple-touch-icon" href="assets/app-icon.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script>
+    try {
+      var t = localStorage.getItem('periksaljk_theme');
+      if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
+  <!-- Client-side Libraries -->
+  <script src="vendor/xlsx.full.min.js" defer></script>
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/jspdf.plugin.autotable.min.js" defer></script>
+  <script src="vendor/opencv.js" async></script>
+  <!-- Application Modules (compatible with both file:// and http://) -->
+  <script src="js/omr-layout.js" defer></script>
+  <script src="js/grading.js" defer></script>
+  <script src="js/omr-processor.js" defer></script>
+  <script src="js/pdf-template.js" defer></script>
+  <script src="js/overlay.js" defer></script>
+  <script src="js/camera.js" defer></script>
+  <script src="js/exporter.js" defer></script>
+  <script src="js/demo-generator.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <!-- Header -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <img class="brand-logo brand-logo-img" src="assets/app-icon.png" alt="Ikon Aplikasi Pak Zul" />
+        <div>
+          <h1 class="brand-title">PEMERIKSAAN LEMBAR JAWABAN SISWA DENGAN PAK ZUL</h1>
+          <p class="brand-subtitle">Aplikasi Koreksi Pilihan Ganda Otomatis • 100% MANTAP</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="cvStatusBadge" class="status-pill status-loading" title="Status mesin pemroses gambar OpenCV.js">
+          <span class="dot"></span>
+          <span id="cvStatusText">Memuat OpenCV...</span>
+        </span>
+        <button id="btnDownloadTemplateTop" class="btn btn-outline btn-sm" type="button" title="Unduh Template Lembar Jawaban PDF">
+          📄 Template PDF
+        </button>
+        <button id="btnThemeToggle" class="btn btn-ghost btn-sm" type="button" aria-label="Ganti Mode Terang atau Gelap">
+          🌙 Mode Gelap
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 3-Step Stepper -->
+  <nav class="stepper-wrap" aria-label="Alur Kerja 3 Langkah">
+    <div class="container">
+      <ol class="stepper">
+        <li>
+          <button class="step-btn active" data-step="1" id="stepBtn1" type="button">
+            <span class="step-num">1</span>
+            <span class="step-info">
+              <strong>Atur Ujian</strong>
+              <small>Soal, bobot &amp; kunci</small>
+            </span>
+          </button>
+        </li>
+        <li class="step-connector" aria-hidden="true"></li>
+        <li>
+          <button class="step-btn" data-step="2" id="stepBtn2" type="button">
+            <span class="step-num">2</span>
+            <span class="step-info">
+              <strong>Unggah Lembar</strong>
+              <small>Foto JPG/PNG &amp; kamera</small>
+            </span>
+          </button>
+        </li>
+        <li class="step-connector" aria-hidden="true"></li>
+        <li>
+          <button class="step-btn" data-step="3" id="stepBtn3" type="button">
+            <span class="step-num">3</span>
+            <span class="step-info">
+              <strong>Lihat Hasil</strong>
+              <small>Nilai, koreksi &amp; ekspor</small>
+            </span>
+          </button>
+        </li>
+      </ol>
+    </div>
+  </nav>
+
+  <!-- Global Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <main class="container main-content">
+    <!-- ==================== STEP 1: ATUR UJIAN ==================== -->
+    <section id="step1" class="step-panel active" aria-labelledby="stepBtn1">
+      <div class="section-header">
+        <div>
+          <h2>1. Pengaturan Ujian &amp; Kunci Jawaban</h2>
+          <p class="muted">Lengkapi identitas ujian, jumlah soal, bobot, dan kunci jawaban. Data tersimpan otomatis di browser Anda.</p>
+        </div>
+        <div class="header-cta">
+          <button id="btnDownloadTemplateStep1" class="btn btn-secondary" type="button">
+            🖨️ Unduh Template LJK (PDF)
+          </button>
+          <button id="btnToStep2" class="btn btn-primary" type="button">
+            Lanjut ke Unggah Lembar →
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Exam Metadata Card -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Informasi Ujian</h3>
+          </div>
+          <div class="card-body form-grid">
+            <div class="form-group">
+              <label for="inputTeacherName">Nama Guru Mapel</label>
+              <input id="inputTeacherName" type="text" placeholder="Contoh: Zulkifli, S.Pd." />
+            </div>
+            <div class="form-group">
+              <label for="inputExamName">Nama Ujian</label>
+              <input id="inputExamName" type="text" placeholder="Contoh: Ujian Tengah Semester Ganjil" />
+            </div>
+            <div class="form-group">
+              <label for="inputClassName">Kelas</label>
+              <input id="inputClassName" type="text" placeholder="Contoh: IX-A" />
+            </div>
+            <div class="form-group">
+              <label for="inputSubject">Mata Pelajaran</label>
+              <input id="inputSubject" type="text" placeholder="Contoh: Matematika" />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="inputQuestionCount">Jumlah Soal (10–100)</label>
+                <input id="inputQuestionCount" type="number" min="10" max="100" step="1" />
+              </div>
+              <div class="form-group">
+                <label for="selectOptionCount">Opsi Jawaban</label>
+                <select id="selectOptionCount">
+                  <option value="4">A – D (4 Pilihan)</option>
+                  <option value="5">A – E (5 Pilihan)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Pengaturan Bobot Nilai</label>
+              <div class="radio-group">
+                <label class="radio-card">
+                  <input type="radio" name="weightMode" value="equal" id="weightEqual" checked />
+                  <div>
+                    <strong>Sama Rata (Otomatis)</strong>
+                    <small>Setiap soal berbobot sama, total skor skala 0–100.</small>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="weightMode" value="custom" id="weightCustom" />
+                  <div>
+                    <strong>Bobot Kustom Per Soal</strong>
+                    <small>Atur bobot berbeda untuk tiap nomor soal (dikonversi ke skala 0–100).</small>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div class="info-box">
+              <strong>💡 Tips Template LJK:</strong>
+              <p>Unduh template PDF setelah menentukan jumlah soal &amp; opsi. Template sudah dilengkapi <strong>4 penanda sudut hitam</strong> agar pemindaian OpenCV.js akurat.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Answer Key Card -->
+        <div class="card">
+          <div class="card-header card-header-between">
+            <div>
+              <h3>Kunci Jawaban (<span id="keyFilledCount">0</span>/<span id="keyTotalCount">30</span>)</h3>
+              <small class="muted">Klik huruf jawaban untuk setiap nomor</small>
+            </div>
+            <div class="quick-key-box">
+              <input id="inputQuickKey" type="text" placeholder="Isi cepat: ABCDABCD..." title="Ketik atau tempel rangkaian huruf kunci jawaban" />
+              <button id="btnApplyQuickKey" class="btn btn-outline btn-sm" type="button">Terapkan</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="answerKeyGrid" class="answer-key-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 2: UNGGAH LEMBAR ==================== -->
+    <section id="step2" class="step-panel" aria-labelledby="stepBtn2">
+      <div class="section-header">
+        <div>
+          <h2>2. Unggah atau Foto Lembar Jawaban</h2>
+          <p class="muted">Semua pemrosesan gambar dilakukan langsung di perangkat Anda tanpa mengunggah data ke server.</p>
+        </div>
+        <div class="header-cta">
+          <button id="btnBackToStep1" class="btn btn-outline" type="button">← Kembali</button>
+          <button id="btnToStep3" class="btn btn-primary" type="button">Lihat Hasil &amp; Rekap →</button>
+        </div>
+      </div>
+
+      <!-- Photography Guidelines -->
+      <div class="guide-banner">
+        <div class="guide-title">📸 Panduan Pemotretan Agar Deteksi Akurat</div>
+        <div class="guide-items">
+          <div class="guide-item"><span>☀️</span> <strong>Pencahayaan Cukup:</strong> Hindari bayangan gelap atau silau lampu pada kertas.</div>
+          <div class="guide-item"><span>📄</span> <strong>Lembar Rata:</strong> Letakkan kertas di meja datar, tidak terlipat/bergelombang.</div>
+          <div class="guide-item"><span>🔲</span> <strong>4 Penanda Terlihat:</strong> Pastikan keempat kotak hitam di sudut kertas masuk penuh di kamera.</div>
+          <div class="guide-item"><span>🎯</span> <strong>Fokus Tajam:</strong> Tahan kamera sejenak agar foto tidak buram sebelum menjepret.</div>
+        </div>
+      </div>
+
+      <!-- Upload & Camera Controls -->
+      <div class="card upload-card">
+        <div id="dropZone" class="drop-zone" tabindex="0">
+          <div class="drop-icon">📤</div>
+          <h3>Seret &amp; Lepas Foto Lembar Jawaban di Sini</h3>
+          <p class="muted">Mendukung banyak file sekaligus (JPG / PNG). Nama file otomatis dijadikan nama awal siswa.</p>
+          <div class="upload-actions">
+            <label class="btn btn-primary" for="fileInputMultiple">
+              📁 Pilih Banyak File (JPG/PNG)
+            </label>
+            <input id="fileInputMultiple" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+
+            <button id="btnOpenCamera" class="btn btn-secondary" type="button">
+              📷 Ambil Foto dari Kamera
+            </button>
+
+            <label class="btn btn-outline mobile-camera-fallback" for="fileInputCamera">
+              📱 Kamera Perangkat
+            </label>
+            <input id="fileInputCamera" type="file" accept="image/*" capture="environment" hidden />
+          </div>
+
+          <div class="demo-row">
+            <span class="muted">Belum mencetak lembar?</span>
+            <button id="btnGenerateDemo" class="btn btn-ghost btn-sm" type="button">
+              ✨ Uji dengan 3 Contoh Lembar Siswa (Simulasi Foto Miring)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Processing Progress -->
+      <div id="processingStatusBar" class="processing-bar hidden">
+        <div class="spinner"></div>
+        <span id="processingStatusText">Memproses lembar jawaban...</span>
+      </div>
+
+      <!-- Uploaded Students Queue / Cards -->
+      <div class="card">
+        <div class="card-header card-header-between">
+          <div>
+            <h3>Daftar Lembar Jawaban (<span id="uploadedCount">0</span>)</h3>
+            <small class="muted">Anda dapat mengedit nama siswa langsung atau mengklik "Lihat / Koreksi" pada lembar yang sudah diproses.</small>
+          </div>
+          <button id="btnClearAllStudents" class="btn btn-danger-outline btn-sm" type="button">
+            🗑️ Hapus Semua Lembar
+          </button>
+        </div>
+        <div class="card-body">
+          <div id="studentUploadList" class="student-upload-list">
+            <div class="empty-state">
+              <p>Belum ada lembar jawaban diunggah. Silakan pilih file foto, gunakan kamera, atau coba contoh lembar simulasi.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 3: LIHAT HASIL ==================== -->
+    <section id="step3" class="step-panel" aria-labelledby="stepBtn3">
+      <div class="section-header">
+        <div>
+          <h2>3. Hasil Pemeriksaan, Rekap Kelas &amp; Analisis Soal</h2>
+          <p class="muted" id="resultsExamInfo">-</p>
+        </div>
+        <div class="header-cta">
+          <button id="btnBackToStep2" class="btn btn-outline" type="button">← Tambah Lembar</button>
+          <button id="btnExportExcel" class="btn btn-success" type="button">📊 Unduh Excel (.xlsx)</button>
+          <button id="btnExportPdf" class="btn btn-secondary" type="button">📑 Unduh Laporan PDF</button>
+        </div>
+      </div>
+
+      <!-- Summary Stat Cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Jumlah Siswa</span>
+          <strong class="stat-value" id="statTotalStudents">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Rata-rata Kelas</span>
+          <strong class="stat-value text-primary" id="statAvgScore">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Nilai Tertinggi</span>
+          <strong class="stat-value text-success" id="statHighScore">0</strong>
+          <small class="muted" id="statHighStudent">-</small>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Nilai Terendah</span>
+          <strong class="stat-value text-danger" id="statLowScore">0</strong>
+          <small class="muted" id="statLowStudent">-</small>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Perlu Dicek</span>
+          <strong class="stat-value text-warning" id="statNeedsCheck">0</strong>
+          <small class="muted">Siswa ada kosong/ganda</small>
+        </div>
+      </div>
+
+      <!-- Sub-tabs in Results -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="recap" type="button">📋 Rekap Nilai Siswa</button>
+        <button class="tab-btn" data-tab="analysis" type="button">📈 Analisis Butir Soal</button>
+      </div>
+
+      <!-- Tab: Rekap Nilai -->
+      <div id="tabRecap" class="tab-panel active">
+        <div class="card">
+          <div class="card-body table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Nama Siswa</th>
+                  <th class="text-center">Benar</th>
+                  <th class="text-center">Salah</th>
+                  <th class="text-center">Kosong</th>
+                  <th class="text-center">Ganda</th>
+                  <th class="text-center">Nilai (0–100)</th>
+                  <th class="text-center">Status</th>
+                  <th class="text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="recapTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Analisis Butir Soal -->
+      <div id="tabAnalysis" class="tab-panel">
+        <div class="card">
+          <div class="card-body table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>No Soal</th>
+                  <th class="text-center">Kunci</th>
+                  <th class="text-center">Jml Benar</th>
+                  <th style="min-width:170px;">% Menjawab Benar</th>
+                  <th class="text-center">Kesukaran</th>
+                  <th>Distribusi Jawaban Siswa</th>
+                </tr>
+              </thead>
+              <tbody id="analysisTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: KAMERA ==================== -->
+  <div id="cameraModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cameraModalTitle">
+    <div class="modal-backdrop" data-close-camera></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3 id="cameraModalTitle">📷 Ambil Foto Lembar Jawaban</h3>
+        <button class="btn-icon" type="button" data-close-camera aria-label="Tutup kamera">✕</button>
+      </div>
+      <div class="modal-body camera-body">
+        <div class="form-group inline-student-name">
+          <label for="cameraStudentName">Nama Siswa (opsional):</label>
+          <input id="cameraStudentName" type="text" placeholder="Contoh: Siti Aminah" />
+        </div>
+        <div class="camera-viewport">
+          <video id="cameraVideo" autoplay playsinline muted></video>
+          <div class="camera-guide-overlay" aria-hidden="true">
+            <div class="corner-mark tl"></div>
+            <div class="corner-mark tr"></div>
+            <div class="corner-mark bl"></div>
+            <div class="corner-mark br"></div>
+            <span class="camera-hint">Posisikan 4 penanda sudut di dalam bingkai</span>
+          </div>
+        </div>
+        <p id="cameraErrorMsg" class="error-banner hidden"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" type="button" data-close-camera>Tutup</button>
+        <button id="btnCapturePhoto" class="btn btn-primary" type="button">📸 Jepret &amp; Periksa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DETAIL & KOREKSI MANUAL ==================== -->
+  <div id="detailModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-backdrop" data-close-detail></div>
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3 id="detailModalTitle">Detail &amp; Koreksi Manual</h3>
+          <small class="muted" id="detailModalSubtitle">-</small>
+        </div>
+        <button class="btn-icon" type="button" data-close-detail aria-label="Tutup detail">✕</button>
+      </div>
+      <div class="modal-body detail-grid">
+        <!-- Left: Annotated Image -->
+        <div class="detail-image-pane">
+          <div class="legend-bar">
+            <span class="legend-pill green">● Hijau = Benar</span>
+            <span class="legend-pill red">● Merah = Salah (Garis Putus = Kunci)</span>
+            <span class="legend-pill amber">! Kuning = Perlu Dicek</span>
+          </div>
+          <div class="canvas-scroll">
+            <canvas id="detailOverlayCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Right: Student Score & Manual Override List -->
+        <div class="detail-correction-pane">
+          <div class="detail-student-meta">
+            <label for="detailStudentNameInput">Nama Siswa</label>
+            <input id="detailStudentNameInput" type="text" />
+          </div>
+
+          <div class="detail-mini-stats" id="detailMiniStats"></div>
+
+          <div class="filter-pills">
+            <button class="filter-pill active" data-filter="all" type="button">Semua</button>
+            <button class="filter-pill" data-filter="check" type="button">Perlu Dicek</button>
+            <button class="filter-pill" data-filter="wrong" type="button">Salah</button>
+          </div>
+
+          <div id="manualCorrectionList" class="correction-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted">Perubahan jawaban otomatis menghitung ulang nilai dan menyimpan ke browser.</span>
+        <button class="btn btn-primary" type="button" data-close-detail>Selesai</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
