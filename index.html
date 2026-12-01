@@ -6,7 +6,7 @@
   <title>PEMERIKSAAN LEMBAR JAWABAN SISWA DENGAN PAK ZUL</title>
   <link id="faviconLink" rel="icon" type="image/png" href="assets/app-icon.png" />
   <link id="appleIconLink" rel="apple-touch-icon" href="assets/app-icon.png" />
-  <link id="mainCssLink" rel="stylesheet" href="css/styles.css?v=20261201d" onerror="this.onerror=null;this.href='styles.css?v=20261201d';" />
+  <link id="mainCssLink" rel="stylesheet" href="css/styles.css?v=20261201e" onerror="this.onerror=null;this.href='styles.css?v=20261201e';" />
   <script>
     try {
       var t = localStorage.getItem('periksaljk_theme');
@@ -21,20 +21,20 @@
   <script src="vendor/pdf.worker.min.js" defer></script>
   <script src="vendor/opencv.js" async></script>
   <!-- Application Modules (compatible with both file:// and http://) -->
-  <script src="js/omr-layout.js?v=20261201d" defer></script>
-  <script src="js/grading.js?v=20261201d" defer></script>
-  <script src="js/omr-processor.js?v=20261201d" defer></script>
-  <script src="js/pdf-importer.js?v=20261201d" defer></script>
-  <script src="js/overlay.js?v=20261201d" defer></script>
-  <script src="js/camera.js?v=20261201d" defer></script>
-  <script src="js/exporter.js?v=20261201d" defer></script>
-  <script src="js/demo-generator.js?v=20261201d" defer></script>
-  <script src="js/app.js?v=20261201d" defer></script>
+  <script src="js/omr-layout.js?v=20261201e" defer></script>
+  <script src="js/grading.js?v=20261201e" defer></script>
+  <script src="js/omr-processor.js?v=20261201e" defer></script>
+  <script src="js/pdf-importer.js?v=20261201e" defer></script>
+  <script src="js/overlay.js?v=20261201e" defer></script>
+  <script src="js/camera.js?v=20261201e" defer></script>
+  <script src="js/exporter.js?v=20261201e" defer></script>
+  <script src="js/demo-generator.js?v=20261201e" defer></script>
+  <script src="js/app.js?v=20261201e" defer></script>
   <script>
     window.addEventListener('DOMContentLoaded', function () {
       if (window.PeriksaLJK && window.PeriksaLJK.grading) return;
       var css = document.getElementById('mainCssLink');
-      if (css && css.getAttribute('href').indexOf('css/') === 0) css.href = 'styles.css?v=20261201d';
+      if (css && css.getAttribute('href').indexOf('css/') === 0) css.href = 'styles.css?v=20261201e';
       var fav = document.getElementById('faviconLink');
       if (fav) fav.href = 'app-icon.png';
       var appleFav = document.getElementById('appleIconLink');
@@ -60,21 +60,23 @@
         'jspdf.plugin.autotable.min.js',
         'pdf.min.js',
         'pdf.worker.min.js',
-        'omr-layout.js?v=20261201d',
-        'grading.js?v=20261201d',
-        'omr-processor.js?v=20261201d',
-        'pdf-importer.js?v=20261201d',
-        'overlay.js?v=20261201d',
-        'camera.js?v=20261201d',
-        'exporter.js?v=20261201d',
-        'demo-generator.js?v=20261201d',
-        'app.js?v=20261201d'
+        'omr-layout.js?v=20261201e',
+        'grading.js?v=20261201e',
+        'omr-processor.js?v=20261201e',
+        'pdf-importer.js?v=20261201e',
+        'overlay.js?v=20261201e',
+        'camera.js?v=20261201e',
+        'exporter.js?v=20261201e',
+        'demo-generator.js?v=20261201e',
+        'app.js?v=20261201e'
       ];
       seq.reduce(function (p, src) {
-        return p.then(function () { return loadScript(src, false); });
-      }, Promise.resolve()).catch(function (err) {
-        console.error('Gagal memuat file aplikasi:', err);
-      });
+        return p.then(function () {
+          return loadScript(src, false).catch(function () {
+            console.warn('Skrip dilewati saat fallback:', src);
+          });
+        });
+      }, Promise.resolve());
     });
   </script>
 </head>

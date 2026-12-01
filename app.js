@@ -5,6 +5,7 @@
 (function (global) {
   const ns = (global.PeriksaLJK = global.PeriksaLJK || {});
 
+  const gradingMod = ns.grading || {};
   const {
     createDefaultExam,
     normalizeExamConfig,
@@ -12,13 +13,26 @@
     computeClassSummary,
     computeItemAnalysis,
     resolveAnswerState
-  } = ns.grading;
-  const { waitForOpenCV, processAnswerSheet } = ns.processor;
-  const { isPdfFile, renderPdfPagesStream } = ns.pdfImporter;
-  const { renderAnnotatedSheet } = ns.overlay;
-  const { startCamera, captureVideoFrame, stopCamera } = ns.camera;
-  const { exportToExcel, exportToPdf, exportAnnotatedSheetsPdf } = ns.exporter;
-  const { createFixedSchoolSampleCanvas, canvasToBlob } = ns.demo;
+  } = gradingMod;
+  const processorMod = ns.processor || {};
+  const waitForOpenCV = processorMod.waitForOpenCV || (() => Promise.reject(new Error('Modul OpenCV belum dimuat.')));
+  const processAnswerSheet = processorMod.processAnswerSheet || (() => Promise.reject(new Error('Modul OpenCV belum dimuat.')));
+  const pdfImporterMod = ns.pdfImporter || {};
+  const isPdfFile = pdfImporterMod.isPdfFile || ((f) => Boolean(f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''))));
+  const renderPdfPagesStream = pdfImporterMod.renderPdfPagesStream || (() => Promise.reject(new Error('Modul pembaca PDF (pdf-importer.js) belum dimuat.')));
+  const overlayMod = ns.overlay || {};
+  const renderAnnotatedSheet = overlayMod.renderAnnotatedSheet || (() => Promise.reject(new Error('Modul overlay belum dimuat.')));
+  const cameraMod = ns.camera || {};
+  const startCamera = cameraMod.startCamera || (() => Promise.reject(new Error('Modul kamera belum dimuat.')));
+  const captureVideoFrame = cameraMod.captureVideoFrame || (() => Promise.reject(new Error('Modul kamera belum dimuat.')));
+  const stopCamera = cameraMod.stopCamera || (() => {});
+  const exporterMod = ns.exporter || {};
+  const exportToExcel = exporterMod.exportToExcel || (() => { throw new Error('Modul ekspor Excel belum dimuat.'); });
+  const exportToPdf = exporterMod.exportToPdf || (() => { throw new Error('Modul ekspor PDF belum dimuat.'); });
+  const exportAnnotatedSheetsPdf = exporterMod.exportAnnotatedSheetsPdf || (() => Promise.reject(new Error('Modul ekspor PDF lembar belum dimuat.')));
+  const demoMod = ns.demo || {};
+  const createFixedSchoolSampleCanvas = demoMod.createFixedSchoolSampleCanvas || (() => { throw new Error('Modul demo belum dimuat.'); });
+  const canvasToBlob = demoMod.canvasToBlob || ((c, t, q) => new Promise((res) => c.toBlob(res, t, q)));
 
   const STORAGE_KEY = 'periksaljk_state_v1';
   const THEME_KEY = 'periksaljk_theme';
@@ -958,6 +972,23 @@
       }
       handleFileList(e.target.files);
       e.target.value = '';
+    });
+
+    if (el.cvStatusBadge) {
+      el.cvStatusBadge.style.cursor = 'pointer';
+      el.cvStatusBadge.addEventListener('click', () => {
+        const txt = el.cvStatusText ? el.cvStatusText.textContent : '';
+        if (txt === 'OpenCV Siap') {
+          showToast('Mesin pemindai OpenCV.js dan PDF aktif dan siap digunakan.', 'success');
+        } else {
+          showToast('Mesin OpenCV.js sedang dimuat. Menu pengaturan & unggah tetap dapat digunakan.', 'info');
+        }
+      });
+    }
+
+    el.dropZone.addEventListener('click', (e) => {
+      if (e.target && e.target.closest('button, label, a, input')) return;
+      if (el.fileInputMultiple) el.fileInputMultiple.click();
     });
 
     el.dropZone.addEventListener('keydown', (e) => {
