@@ -1,7 +1,6 @@
 /**
- * OpenCV.js OMR Pipeline supporting:
- *  1. Official School Sheet ("LEMBAR JAWABAN PILIHAN GANDA FIX.pdf" - 30q A-E, X/O/shading marks)
- *  2. Auto 4-Corner LJK Template (10-100q A-D / A-E, shaded bubbles)
+ * OpenCV.js OMR Pipeline for Official School Sheet
+ * ("LEMBAR JAWABAN PILIHAN GANDA FIX.pdf" - 30q A-E, X/O/shading marks).
  */
 (function (global) {
   const ns = (global.PeriksaLJK = global.PeriksaLJK || {});
@@ -152,206 +151,6 @@
       else if (s !== sign) return false;
     }
     return true;
-  }
-
-  // ==================== 4-CORNER MARKER DETECTOR ====================
-  function findNestedMarkerCandidates(cv, binMat, imgW, imgH) {
-    const contours = new cv.MatVector();
-    const hierarchy = new cv.Mat();
-    const candidates = [];
-
-    try {
-      cv.findContours(binMat, contours, hierarchy, cv.RETR_TREE, cv.CHAIN_APPROX_SIMPLE);
-      const imgArea = imgW * imgH;
-      const minArea = imgArea * 0.00025;
-      const maxArea = imgArea * 0.04;
-
-      for (let i = 0; i < contours.size(); i++) {
-        const child1 = hierarchy.intPtr(0, i)[2];
-        if (child1 < 0) continue;
-        const child2 = hierarchy.intPtr(0, child1)[2];
-        if (child2 < 0) continue;
-
-        const cntOuter = contours.get(i);
-        const cntInner = contours.get(child2);
-
-        const areaOuter = cv.contourArea(cntOuter);
-        if (areaOuter < minArea || areaOuter > maxArea) {
-          cntOuter.delete();
-          cntInner.delete();
-          continue;
-        }
-
-        const rect = cv.boundingRect(cntOuter);
-        const aspect = rect.width / Math.max(1, rect.height);
-        const extent = areaOuter / Math.max(1, rect.width * rect.height);
-        if (aspect < 0.52 || aspect > 1.92 || extent < 0.50) {
-          cntOuter.delete();
-          cntInner.delete();
-          continue;
-        }
-
-        const areaInner = cv.contourArea(cntInner);
-        const areaRatio = areaInner / Math.max(1, areaOuter);
-        if (areaRatio < 0.03 || areaRatio > 0.38) {
-          cntOuter.delete();
-          cntInner.delete();
-          continue;
-        }
-
-        const mOuter = cv.moments(cntOuter);
-        const mInner = cv.moments(cntInner);
-        if (mOuter.m00 === 0 || mInner.m00 === 0) {
-          cntOuter.delete();
-          cntInner.delete();
-          continue;
-        }
-
-        const cx = mOuter.m10 / mOuter.m00;
-        const cy = mOuter.m01 / mOuter.m00;
-        const ix = mInner.m10 / mInner.m00;
-        const iy = mInner.m01 / mInner.m00;
-        const centerDist = Math.hypot(cx - ix, cy - iy);
-        const maxDim = Math.max(rect.width, rect.height);
-
-        if (centerDist > maxDim * 0.25) {
-          cntOuter.delete();
-          cntInner.delete();
-          continue;
-        }
-
-        const aspectScore = 1 - Math.min(1, Math.abs(1 - aspect));
-        const ratioScore = 1 - Math.min(1, Math.abs(0.111 - areaRatio) / 0.15);
-        const centerScore = 1 - Math.min(1, centerDist / (maxDim * 0.25));
-        const score = 0.4 * aspectScore + 0.35 * ratioScore + 0.25 * centerScore;
-
-        candidates.push({
-          x: (cx + ix) / 2,
-          y: (cy + iy) / 2,
-          area: areaOuter,
-          score
-        });
-
-        cntOuter.delete();
-        cntInner.delete();
-      }
-    } finally {
-      contours.delete();
-      hierarchy.delete();
-    }
-
-    return candidates;
-  }
-
-  function selectFourCorners(candidates, imgW, imgH) {
-    if (candidates.length < 4) return null;
-
-    const deduped = [];
-    for (const c of candidates.sort((a, b) => b.score - a.score)) {
-      const close = deduped.some((d) => Math.hypot(d.x - c.x, d.y - c.y) < Math.min(imgW, imgH) * 0.05);
-      if (!close) deduped.push(c);
-    }
-    if (deduped.length < 4) return null;
-
-    const corners = [
-      { key: 'tl', targetX: 0, targetY: 0 },
-      { key: 'tr', targetX: imgW, targetY: 0 },
-      { key: 'br', targetX: imgW, targetY: imgH },
-      { key: 'bl', targetX: 0, targetY: imgH }
-    ];
-
-    const diag = Math.hypot(imgW, imgH);
-    const chosen = {};
-    const usedIndices = new Set();
-
-    for (const corner of corners) {
-      let bestIdx = -1;
-      let bestRank = -Infinity;
-
-      for (let i = 0; i < deduped.length; i++) {
-        if (usedIndices.has(i)) continue;
-        const cand = deduped[i];
-        const distNorm = Math.hypot(cand.x - corner.targetX, cand.y - corner.targetY) / diag;
-        const rank = cand.score * 0.65 + (1 - distNorm) * 0.85;
-        if (rank > bestRank) {
-          bestRank = rank;
-          bestIdx = i;
-        }
-      }
-
-      if (bestIdx >= 0) {
-        chosen[corner.key] = deduped[bestIdx];
-        usedIndices.add(bestIdx);
-      }
-    }
-
-    if (!chosen.tl || !chosen.tr || !chosen.br || !chosen.bl) {
-      return null;
-    }
-
-    const ordered = orderQuadPoints([chosen.tl, chosen.tr, chosen.br, chosen.bl]);
-    const { tl, tr, br, bl } = ordered;
-
-    const topW = Math.hypot(tr.x - tl.x, tr.y - tl.y);
-    const botW = Math.hypot(br.x - bl.x, br.y - bl.y);
-    const leftH = Math.hypot(bl.x - tl.x, bl.y - tl.y);
-    const rightH = Math.hypot(br.x - tr.x, br.y - tr.y);
-
-    if (Math.min(topW, botW) < imgW * 0.25 || Math.min(leftH, rightH) < imgH * 0.25) {
-      return null;
-    }
-
-    if (!isConvexQuad([tl, tr, br, bl])) {
-      return null;
-    }
-
-    const areas = [tl, tr, br, bl].map((p) => p.area).sort((a, b) => a - b);
-    if (areas[3] / Math.max(1, areas[0]) > 4.5) {
-      return null;
-    }
-
-    return ordered;
-  }
-
-  function tryDetectCornerMarkers(cv, grayMat) {
-    const w = grayMat.cols;
-    const h = grayMat.rows;
-    const blurred = new cv.Mat();
-    const binAdapt = new cv.Mat();
-    const binOtsu = new cv.Mat();
-
-    try {
-      cv.GaussianBlur(grayMat, blurred, new cv.Size(3, 3), 0);
-
-      let blockSize = Math.max(21, Math.round(w * 0.045));
-      if (blockSize % 2 === 0) blockSize += 1;
-      cv.adaptiveThreshold(
-        blurred,
-        binAdapt,
-        255,
-        cv.ADAPTIVE_THRESH_GAUSSIAN_C,
-        cv.THRESH_BINARY_INV,
-        blockSize,
-        10
-      );
-
-      const candAdapt = findNestedMarkerCandidates(cv, binAdapt, w, h);
-      let quad = selectFourCorners(candAdapt, w, h);
-      if (quad) return quad;
-
-      cv.threshold(blurred, binOtsu, 0, 255, cv.THRESH_BINARY_INV + cv.THRESH_OTSU);
-      const candOtsu = findNestedMarkerCandidates(cv, binOtsu, w, h);
-      quad = selectFourCorners(candOtsu, w, h);
-      if (quad) return quad;
-
-      const combined = [...candAdapt, ...candOtsu];
-      quad = selectFourCorners(combined, w, h);
-      return quad;
-    } finally {
-      blurred.delete();
-      binAdapt.delete();
-      binOtsu.delete();
-    }
   }
 
   // ==================== FIXED SCHOOL SHEET ("LEMBAR JAWABAN PILIHAN GANDA FIX") ====================
@@ -559,7 +358,7 @@
       const combContrast = bestRowScore / 150; // normalized per sampled pixel
       if (combContrast < 0.016 || (maxDividerRatio < 0.25 && combContrast < 0.028)) {
         throw new Error(
-          'Lembar jawaban tidak terbaca. Pastikan foto menampilkan LEMBAR JAWABAN PILIHAN GANDA FIX (atau LJK 4 penanda sudut) secara utuh, rata, dan pencahayaan cukup.'
+          'Lembar jawaban tidak terbaca. Pastikan foto menampilkan LEMBAR JAWABAN PILIHAN GANDA FIX secara utuh, rata, dan pencahayaan cukup.'
         );
       }
 
@@ -755,7 +554,7 @@
         }
 
         const scoresSortedAsc = ranked.map((r) => r.score).sort((a, b) => a - b);
-        const rowMedian = scoresSortedAsc[Math.floor(scoresSortedAsc.length / 2)] || 0;
+        const rowMedian = scoresSortedAsc[Math.floor((scoresSortedAsc.length - 1) / 2)] || 0;
 
         ranked.sort((a, b) => b.score - a.score);
         const filled = ranked.filter(
@@ -811,139 +610,10 @@
     }
   }
 
-  // ==================== 4-CORNER BUBBLE DETECTOR ====================
-  function measureBubbleFill(grayData, width, height, cx, cy, r) {
-    const innerR = r * 0.68;
-    const innerR2 = innerR * innerR;
-    const ringMinR = r * 1.25;
-    const ringMaxR = r * 1.75;
-    const ringMinR2 = ringMinR * ringMinR;
-    const ringMaxR2 = ringMaxR * ringMaxR;
-
-    const x0 = Math.max(0, Math.floor(cx - ringMaxR));
-    const x1 = Math.min(width - 1, Math.ceil(cx + ringMaxR));
-    const y0 = Math.max(0, Math.floor(cy - ringMaxR));
-    const y1 = Math.min(height - 1, Math.ceil(cy + ringMaxR));
-
-    const ringPixels = [];
-    const innerPixels = [];
-
-    for (let y = y0; y <= y1; y++) {
-      const dy = y - cy;
-      const rowOffset = y * width;
-      for (let x = x0; x <= x1; x++) {
-        const dx = x - cx;
-        const d2 = dx * dx + dy * dy;
-        const val = grayData[rowOffset + x];
-        if (d2 <= innerR2) {
-          innerPixels.push(val);
-        } else if (d2 >= ringMinR2 && d2 <= ringMaxR2) {
-          ringPixels.push(val);
-        }
-      }
-    }
-
-    if (innerPixels.length === 0) return 0;
-
-    let localBg = 235;
-    if (ringPixels.length > 0) {
-      ringPixels.sort((a, b) => a - b);
-      localBg = ringPixels[Math.floor(ringPixels.length * 0.75)];
-    }
-    localBg = Math.max(120, localBg);
-
-    const darkThreshold = localBg - Math.max(34, localBg * 0.25);
-    let darkCount = 0;
-    let sumInner = 0;
-
-    for (let i = 0; i < innerPixels.length; i++) {
-      const p = innerPixels[i];
-      sumInner += p;
-      if (p < darkThreshold) {
-        darkCount++;
-      }
-    }
-
-    const darkRatio = darkCount / innerPixels.length;
-    const meanInner = sumInner / innerPixels.length;
-    const darknessDelta = Math.max(0, (localBg - meanInner) / localBg);
-
-    return 0.65 * darkRatio + 0.35 * Math.min(1, darknessDelta * 1.55);
-  }
-
-  function detectAnswersOnWarped(cv, warpedGray, exam) {
-    const { computeSheetLayout } = ns.layout;
-    const smoothed = new cv.Mat();
-    try {
-      cv.GaussianBlur(warpedGray, smoothed, new cv.Size(3, 3), 0);
-      const grayData = smoothed.data;
-      const width = smoothed.cols;
-      const height = smoothed.rows;
-
-      const layout = computeSheetLayout(exam.questionCount, exam.optionCount);
-      const FILLED_THRESHOLD = 0.33;
-      const BORDERLINE_THRESHOLD = 0.21;
-
-      const results = [];
-
-      for (const q of layout.questions) {
-        const fillScores = {};
-        const ranked = [];
-
-        for (const opt of q.options) {
-          const score = measureBubbleFill(grayData, width, height, opt.xPx, opt.yPx, opt.rPx);
-          const rounded = Math.round(score * 1000) / 1000;
-          fillScores[opt.label] = rounded;
-          ranked.push({ label: opt.label, score: rounded });
-        }
-
-        ranked.sort((a, b) => b.score - a.score);
-        const filled = ranked.filter((r) => r.score >= FILLED_THRESHOLD);
-        const top = ranked[0];
-        const second = ranked[1] || { label: '', score: 0 };
-
-        let detectedChoice = '';
-        let detectedStatus = 'empty';
-
-        if (filled.length === 1) {
-          detectedChoice = filled[0].label;
-          if (second.score >= BORDERLINE_THRESHOLD && top.score - second.score < 0.13) {
-            detectedStatus = 'ambiguous';
-          } else {
-            detectedStatus = 'answered';
-          }
-        } else if (filled.length > 1) {
-          detectedChoice = '';
-          detectedStatus = 'multiple';
-        } else if (top.score >= BORDERLINE_THRESHOLD && top.score - second.score >= 0.08) {
-          detectedChoice = top.label;
-          detectedStatus = 'ambiguous';
-        } else {
-          detectedChoice = '';
-          detectedStatus = 'empty';
-        }
-
-        results.push({
-          questionNumber: q.number,
-          detectedChoice,
-          detectedStatus,
-          manualChoice: null,
-          fillScores
-        });
-      }
-
-      return results;
-    } finally {
-      smoothed.delete();
-    }
-  }
-
   async function processAnswerSheet(imageSource, exam) {
     const {
       CANONICAL_WIDTH,
-      CANONICAL_HEIGHT,
-      PX_PER_MM,
-      MARKER_CENTERS_MM
+      CANONICAL_HEIGHT
     } = ns.layout;
 
     const cv = await waitForOpenCV();
@@ -967,76 +637,43 @@
         );
       }
 
-      let sheetType = 'auto4corner';
-      let answers;
-      const markerCorners = tryDetectCornerMarkers(cv, gray);
-
-      if (markerCorners) {
-        srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
-          markerCorners.tl.x, markerCorners.tl.y,
-          markerCorners.tr.x, markerCorners.tr.y,
-          markerCorners.br.x, markerCorners.br.y,
-          markerCorners.bl.x, markerCorners.bl.y
-        ]);
-
-        dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
-          MARKER_CENTERS_MM.tl.x * PX_PER_MM, MARKER_CENTERS_MM.tl.y * PX_PER_MM,
-          MARKER_CENTERS_MM.tr.x * PX_PER_MM, MARKER_CENTERS_MM.tr.y * PX_PER_MM,
-          MARKER_CENTERS_MM.br.x * PX_PER_MM, MARKER_CENTERS_MM.br.y * PX_PER_MM,
-          MARKER_CENTERS_MM.bl.x * PX_PER_MM, MARKER_CENTERS_MM.bl.y * PX_PER_MM
-        ]);
-
-        M = cv.getPerspectiveTransform(srcTri, dstTri);
-        cv.warpPerspective(
-          src,
-          warpedRgba,
-          M,
-          new cv.Size(CANONICAL_WIDTH, CANONICAL_HEIGHT),
-          cv.INTER_LINEAR,
-          cv.BORDER_CONSTANT,
-          new cv.Scalar(255, 255, 255, 255)
+      // Acuan utama: "LEMBAR JAWABAN PILIHAN GANDA FIX.pdf"
+      const paperQuad = detectPaperQuad(cv, gray);
+      if (!paperQuad) {
+        throw new Error(
+          'Tepi lembar kertas tidak terdeteksi lengkap. Pastikan seluruh lembar LEMBAR JAWABAN PILIHAN GANDA FIX terlihat utuh, rata, dengan pencahayaan cukup.'
         );
-        cv.cvtColor(warpedRgba, warpedGray, cv.COLOR_RGBA2GRAY);
-        answers = detectAnswersOnWarped(cv, warpedGray, exam);
-      } else {
-        // Fallback/Primary School Template: "LEMBAR JAWABAN PILIHAN GANDA FIX.pdf"
-        const paperQuad = detectPaperQuad(cv, gray);
-        if (!paperQuad) {
-          throw new Error(
-            'Penanda sudut atau tepi lembar kertas tidak terdeteksi lengkap. Pastikan seluruh lembar LEMBAR JAWABAN PILIHAN GANDA FIX (atau 4 penanda sudut) terlihat utuh, rata, dengan pencahayaan cukup.'
-          );
-        }
-
-        sheetType = 'fixedSchool';
-        srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
-          paperQuad.tl.x, paperQuad.tl.y,
-          paperQuad.tr.x, paperQuad.tr.y,
-          paperQuad.br.x, paperQuad.br.y,
-          paperQuad.bl.x, paperQuad.bl.y
-        ]);
-
-        dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
-          0, 0,
-          CANONICAL_WIDTH - 1, 0,
-          CANONICAL_WIDTH - 1, CANONICAL_HEIGHT - 1,
-          0, CANONICAL_HEIGHT - 1
-        ]);
-
-        M = cv.getPerspectiveTransform(srcTri, dstTri);
-        cv.warpPerspective(
-          src,
-          warpedRgba,
-          M,
-          new cv.Size(CANONICAL_WIDTH, CANONICAL_HEIGHT),
-          cv.INTER_LINEAR,
-          cv.BORDER_CONSTANT,
-          new cv.Scalar(255, 255, 255, 255)
-        );
-        cv.cvtColor(warpedRgba, warpedGray, cv.COLOR_RGBA2GRAY);
-
-        validateAndRefineFixedSheet(cv, warpedRgba, warpedGray);
-        answers = detectFixedSchoolAnswers(cv, warpedGray, exam);
       }
+
+      const sheetType = 'fixedSchool';
+      srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
+        paperQuad.tl.x, paperQuad.tl.y,
+        paperQuad.tr.x, paperQuad.tr.y,
+        paperQuad.br.x, paperQuad.br.y,
+        paperQuad.bl.x, paperQuad.bl.y
+      ]);
+
+      dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
+        0, 0,
+        CANONICAL_WIDTH - 1, 0,
+        CANONICAL_WIDTH - 1, CANONICAL_HEIGHT - 1,
+        0, CANONICAL_HEIGHT - 1
+      ]);
+
+      M = cv.getPerspectiveTransform(srcTri, dstTri);
+      cv.warpPerspective(
+        src,
+        warpedRgba,
+        M,
+        new cv.Size(CANONICAL_WIDTH, CANONICAL_HEIGHT),
+        cv.INTER_LINEAR,
+        cv.BORDER_CONSTANT,
+        new cv.Scalar(255, 255, 255, 255)
+      );
+      cv.cvtColor(warpedRgba, warpedGray, cv.COLOR_RGBA2GRAY);
+
+      validateAndRefineFixedSheet(cv, warpedRgba, warpedGray);
+      const answers = detectFixedSchoolAnswers(cv, warpedGray, exam);
 
       const fullCanvas = document.createElement('canvas');
       cv.imshow(fullCanvas, warpedRgba);

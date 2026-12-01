@@ -14,11 +14,10 @@
     resolveAnswerState
   } = ns.grading;
   const { waitForOpenCV, processAnswerSheet } = ns.processor;
-  const { generateAnswerSheetPdf } = ns.pdfTemplate;
   const { renderAnnotatedSheet } = ns.overlay;
   const { startCamera, captureVideoFrame, stopCamera } = ns.camera;
   const { exportToExcel, exportToPdf } = ns.exporter;
-  const { createFixedSchoolSampleCanvas, createSampleSheetCanvas, canvasToBlob } = ns.demo;
+  const { createFixedSchoolSampleCanvas, canvasToBlob } = ns.demo;
 
   const STORAGE_KEY = 'periksaljk_state_v1';
   const THEME_KEY = 'periksaljk_theme';
@@ -106,9 +105,7 @@
     filterPills: Array.from(document.querySelectorAll('.filter-pill')),
     manualCorrectionList: document.getElementById('manualCorrectionList'),
 
-    templateModal: document.getElementById('templateModal'),
-    autoTemplateDesc: document.getElementById('autoTemplateDesc'),
-    btnDownloadAutoTemplate: document.getElementById('btnDownloadAutoTemplate')
+    templateModal: document.getElementById('templateModal')
   };
 
   function showToast(message, type = 'info') {
@@ -276,7 +273,7 @@
   }
 
   function handleExamSettingChange() {
-    const qVal = Math.max(10, Math.min(100, parseInt(el.inputQuestionCount.value, 10) || 30));
+    const qVal = Math.max(10, Math.min(30, parseInt(el.inputQuestionCount.value, 10) || 30));
     state.exam = normalizeExamConfig({
       teacherName: el.inputTeacherName.value,
       examName: el.inputExamName.value,
@@ -331,7 +328,7 @@
           id: replaceId || generateId(),
           name: studentName,
           status: 'ready',
-          sheetType: result.sheetType || 'auto4corner',
+          sheetType: result.sheetType || 'fixedSchool',
           errorMessage: null,
           answers: result.answers,
           warpedImageDataUrl: result.warpedImageDataUrl,
@@ -394,7 +391,6 @@
   }
 
   async function handleGenerateDemoSheets() {
-    const useFixedSchool = state.exam.questionCount <= 30;
     const samples = [
       { name: 'Andi Pratama', cls: state.exam.className || 'X-A', accuracyRate: 0.9, includeEmptyAndDouble: true, seed: 11 },
       { name: 'Siti Rahma', cls: state.exam.className || 'X-A', accuracyRate: 0.78, includeEmptyAndDouble: false, seed: 23 },
@@ -403,8 +399,7 @@
 
     const items = [];
     for (const s of samples) {
-      const generator = useFixedSchool ? createFixedSchoolSampleCanvas : createSampleSheetCanvas;
-      const { canvas } = generator(state.exam, {
+      const { canvas } = createFixedSchoolSampleCanvas(state.exam, {
         studentName: s.name,
         studentClass: s.cls,
         accuracyRate: s.accuracyRate,
@@ -824,8 +819,6 @@
     el.btnBackToStep2.addEventListener('click', () => goToStep(2));
 
     const openTemplateModal = () => {
-      const optsText = state.exam.optionCount === 5 ? 'A–E' : 'A–D';
-      el.autoTemplateDesc.textContent = `Otomatis disesuaikan untuk ${state.exam.questionCount} soal (${optsText}) dari menu Atur Ujian.`;
       el.templateModal.classList.remove('hidden');
     };
     const closeTemplateModal = () => {
@@ -836,15 +829,6 @@
     document.querySelectorAll('[data-close-template]').forEach((node) => {
       node.addEventListener('click', closeTemplateModal);
     });
-    el.btnDownloadAutoTemplate.addEventListener('click', () => {
-      try {
-        generateAnswerSheetPdf(state.exam);
-        closeTemplateModal();
-        showToast('Template LJK Otomatis PDF berhasil dibuat.', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    });
 
     [el.inputTeacherName, el.inputExamName, el.inputClassName, el.inputSubject].forEach((input) => {
       input.addEventListener('change', handleExamSettingChange);
@@ -853,7 +837,7 @@
     el.inputQuestionCount.addEventListener('change', handleExamSettingChange);
     el.inputQuestionCount.addEventListener('input', () => {
       const val = parseInt(el.inputQuestionCount.value, 10);
-      if (val >= 10 && val <= 100) handleExamSettingChange();
+      if (val >= 10 && val <= 30) handleExamSettingChange();
     });
     el.selectOptionCount.addEventListener('change', handleExamSettingChange);
     [el.weightEqual, el.weightCustom].forEach((radio) => {

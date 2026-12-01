@@ -6,7 +6,7 @@
   <title>PEMERIKSAAN LEMBAR JAWABAN SISWA DENGAN PAK ZUL</title>
   <link id="faviconLink" rel="icon" type="image/png" href="assets/app-icon.png" />
   <link id="appleIconLink" rel="apple-touch-icon" href="assets/app-icon.png" />
-  <link id="mainCssLink" rel="stylesheet" href="css/styles.css?v=20261201b" onerror="this.onerror=null;this.href='styles.css?v=20261201b';" />
+  <link id="mainCssLink" rel="stylesheet" href="css/styles.css?v=20261201c" onerror="this.onerror=null;this.href='styles.css?v=20261201c';" />
   <script>
     try {
       var t = localStorage.getItem('periksaljk_theme');
@@ -19,20 +19,19 @@
   <script src="vendor/jspdf.plugin.autotable.min.js" defer></script>
   <script src="vendor/opencv.js" async></script>
   <!-- Application Modules (compatible with both file:// and http://) -->
-  <script src="js/omr-layout.js?v=20261201b" defer></script>
-  <script src="js/grading.js?v=20261201b" defer></script>
-  <script src="js/omr-processor.js?v=20261201b" defer></script>
-  <script src="js/pdf-template.js?v=20261201b" defer></script>
-  <script src="js/overlay.js?v=20261201b" defer></script>
-  <script src="js/camera.js?v=20261201b" defer></script>
-  <script src="js/exporter.js?v=20261201b" defer></script>
-  <script src="js/demo-generator.js?v=20261201b" defer></script>
-  <script src="js/app.js?v=20261201b" defer></script>
+  <script src="js/omr-layout.js?v=20261201c" defer></script>
+  <script src="js/grading.js?v=20261201c" defer></script>
+  <script src="js/omr-processor.js?v=20261201c" defer></script>
+  <script src="js/overlay.js?v=20261201c" defer></script>
+  <script src="js/camera.js?v=20261201c" defer></script>
+  <script src="js/exporter.js?v=20261201c" defer></script>
+  <script src="js/demo-generator.js?v=20261201c" defer></script>
+  <script src="js/app.js?v=20261201c" defer></script>
   <script>
     window.addEventListener('DOMContentLoaded', function () {
       if (window.PeriksaLJK && window.PeriksaLJK.grading) return;
       var css = document.getElementById('mainCssLink');
-      if (css && css.getAttribute('href').indexOf('css/') === 0) css.href = 'styles.css?v=20261201b';
+      if (css && css.getAttribute('href').indexOf('css/') === 0) css.href = 'styles.css?v=20261201c';
       var fav = document.getElementById('faviconLink');
       if (fav) fav.href = 'app-icon.png';
       var appleFav = document.getElementById('appleIconLink');
@@ -56,15 +55,14 @@
         'xlsx.full.min.js',
         'jspdf.umd.min.js',
         'jspdf.plugin.autotable.min.js',
-        'omr-layout.js?v=20261201b',
-        'grading.js?v=20261201b',
-        'omr-processor.js?v=20261201b',
-        'pdf-template.js?v=20261201b',
-        'overlay.js?v=20261201b',
-        'camera.js?v=20261201b',
-        'exporter.js?v=20261201b',
-        'demo-generator.js?v=20261201b',
-        'app.js?v=20261201b'
+        'omr-layout.js?v=20261201c',
+        'grading.js?v=20261201c',
+        'omr-processor.js?v=20261201c',
+        'overlay.js?v=20261201c',
+        'camera.js?v=20261201c',
+        'exporter.js?v=20261201c',
+        'demo-generator.js?v=20261201c',
+        'app.js?v=20261201c'
       ];
       seq.reduce(function (p, src) {
         return p.then(function () { return loadScript(src, false); });
@@ -184,8 +182,8 @@
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label for="inputQuestionCount">Jumlah Soal (10–100)</label>
-                <input id="inputQuestionCount" type="number" min="10" max="100" step="1" />
+                <label for="inputQuestionCount">Jumlah Soal (10–30)</label>
+                <input id="inputQuestionCount" type="number" min="10" max="30" step="1" />
               </div>
               <div class="form-group">
                 <label for="selectOptionCount">Opsi Jawaban</label>
@@ -217,8 +215,8 @@
             </div>
 
             <div class="info-box">
-              <strong>💡 Tips Template LJK:</strong>
-              <p>Unduh template PDF setelah menentukan jumlah soal &amp; opsi. Template sudah dilengkapi <strong>4 penanda sudut hitam</strong> agar pemindaian OpenCV.js akurat.</p>
+              <strong>💡 Info Format Lembar Jawaban:</strong>
+              <p>Aplikasi menggunakan format resmi <strong>LEMBAR JAWABAN PILIHAN GANDA FIX.pdf</strong> (maksimal 30 soal, opsi A–E) sebagai acuan pemindaian kamera.</p>
             </div>
           </div>
         </div>
@@ -509,7 +507,7 @@
       <div class="modal-header">
         <div>
           <h3 id="templateModalTitle">📄 Menu Template Lembar Jawaban (PDF)</h3>
-          <small class="muted">Pilih template resmi sekolah atau template LJK otomatis (4 penanda sudut).</small>
+          <small class="muted">Template resmi SMAN 1 Dampal Selatan (LEMBAR JAWABAN PILIHAN GANDA FIX.pdf).</small>
         </div>
         <button class="btn-icon" type="button" data-close-template aria-label="Tutup menu template">✕</button>
       </div>
@@ -517,9 +515,9 @@
         <div class="template-choice-list">
           <div class="template-choice-card is-featured">
             <div class="template-choice-info">
-              <span class="badge badge-success">Template Resmi Sekolah</span>
+              <span class="badge badge-success">Template Resmi &amp; Acuan Pemindaian</span>
               <h4>LEMBAR JAWABAN PILIHAN GANDA FIX.pdf</h4>
-              <p class="muted">Format resmi SMAN 1 Dampal Selatan (30 soal, opsi A–E) siap cetak.</p>
+              <p class="muted">Format resmi SMAN 1 Dampal Selatan (30 soal, opsi A–E) siap cetak dan langsung dipakai sebagai acuan pemindaian kamera.</p>
             </div>
             <div class="template-choice-actions">
               <a id="btnViewFixedTemplate" class="btn btn-outline" href="LEMBAR%20JAWABAN%20PILIHAN%20GANDA%20FIX.pdf" target="_blank" rel="noopener">
@@ -528,19 +526,6 @@
               <a id="btnDownloadFixedTemplate" class="btn btn-primary" href="LEMBAR%20JAWABAN%20PILIHAN%20GANDA%20FIX.pdf" download="LEMBAR JAWABAN PILIHAN GANDA FIX.pdf">
                 ⬇️ Unduh PDF
               </a>
-            </div>
-          </div>
-
-          <div class="template-choice-card">
-            <div class="template-choice-info">
-              <span class="badge badge-neutral">Untuk Pemindaian Kamera Otomatis</span>
-              <h4>Template LJK Otomatis (4 Penanda Sudut)</h4>
-              <p class="muted" id="autoTemplateDesc">Menyesuaikan jumlah soal &amp; opsi dari menu Atur Ujian.</p>
-            </div>
-            <div class="template-choice-actions">
-              <button id="btnDownloadAutoTemplate" class="btn btn-secondary" type="button">
-                🖨️ Buat &amp; Unduh LJK Otomatis
-              </button>
             </div>
           </div>
         </div>

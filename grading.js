@@ -21,7 +21,7 @@
   }
 
   function normalizeExamConfig(exam) {
-    const qCount = Math.max(10, Math.min(100, Number(exam.questionCount) || 30));
+    const qCount = Math.max(10, Math.min(30, Number(exam.questionCount) || 30));
     const oCount = Number(exam.optionCount) === 5 ? 5 : 4;
     const validOpts = oCount === 5 ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C', 'D'];
 

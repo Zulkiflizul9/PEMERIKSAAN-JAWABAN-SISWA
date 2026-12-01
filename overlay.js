@@ -1,6 +1,6 @@
 /**
  * Dynamic canvas overlay renderer for student answer sheets (green correct, red wrong, amber needs-check).
- * Supports both LEMBAR JAWABAN PILIHAN GANDA FIX (fixedSchool) and 4-corner LJK (auto4corner).
+ * Aligned with LEMBAR JAWABAN PILIHAN GANDA FIX (fixedSchool).
  */
 (function (global) {
   const ns = (global.PeriksaLJK = global.PeriksaLJK || {});
@@ -9,7 +9,6 @@
     const {
       CANONICAL_WIDTH,
       CANONICAL_HEIGHT,
-      computeSheetLayout,
       computeFixedSchoolLayout
     } = ns.layout;
     const { resolveAnswerState } = ns.grading;
@@ -31,10 +30,7 @@
 
         const scaleX = canvas.width / CANONICAL_WIDTH;
         const scaleY = canvas.height / CANONICAL_HEIGHT;
-        const layout =
-          student.sheetType === 'fixedSchool'
-            ? computeFixedSchoolLayout(exam.questionCount, exam.optionCount)
-            : computeSheetLayout(exam.questionCount, exam.optionCount);
+        const layout = computeFixedSchoolLayout(exam.questionCount, exam.optionCount);
 
         for (let i = 0; i < layout.questions.length; i++) {
           const q = layout.questions[i];
