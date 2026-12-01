@@ -1166,6 +1166,18 @@ input:focus, select:focus {
   flex-wrap: wrap;
 }
 
+.modal-footer-actions,
+.table-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.table-actions {
+  justify-content: flex-end;
+}
+
 /* Camera Modal */
 .camera-body {
   display: flex;
