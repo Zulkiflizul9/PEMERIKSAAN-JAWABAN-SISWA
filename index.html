@@ -6,7 +6,7 @@
   <title>PEMERIKSAAN LEMBAR JAWABAN SISWA DENGAN PAK ZUL</title>
   <link id="faviconLink" rel="icon" type="image/png" href="assets/app-icon.png" />
   <link id="appleIconLink" rel="apple-touch-icon" href="assets/app-icon.png" />
-  <link id="mainCssLink" rel="stylesheet" href="css/styles.css" onerror="this.onerror=null;this.href='styles.css';" />
+  <link id="mainCssLink" rel="stylesheet" href="css/styles.css?v=20261201b" onerror="this.onerror=null;this.href='styles.css?v=20261201b';" />
   <script>
     try {
       var t = localStorage.getItem('periksaljk_theme');
@@ -19,20 +19,20 @@
   <script src="vendor/jspdf.plugin.autotable.min.js" defer></script>
   <script src="vendor/opencv.js" async></script>
   <!-- Application Modules (compatible with both file:// and http://) -->
-  <script src="js/omr-layout.js" defer></script>
-  <script src="js/grading.js" defer></script>
-  <script src="js/omr-processor.js" defer></script>
-  <script src="js/pdf-template.js" defer></script>
-  <script src="js/overlay.js" defer></script>
-  <script src="js/camera.js" defer></script>
-  <script src="js/exporter.js" defer></script>
-  <script src="js/demo-generator.js" defer></script>
-  <script src="js/app.js" defer></script>
+  <script src="js/omr-layout.js?v=20261201b" defer></script>
+  <script src="js/grading.js?v=20261201b" defer></script>
+  <script src="js/omr-processor.js?v=20261201b" defer></script>
+  <script src="js/pdf-template.js?v=20261201b" defer></script>
+  <script src="js/overlay.js?v=20261201b" defer></script>
+  <script src="js/camera.js?v=20261201b" defer></script>
+  <script src="js/exporter.js?v=20261201b" defer></script>
+  <script src="js/demo-generator.js?v=20261201b" defer></script>
+  <script src="js/app.js?v=20261201b" defer></script>
   <script>
     window.addEventListener('DOMContentLoaded', function () {
       if (window.PeriksaLJK && window.PeriksaLJK.grading) return;
       var css = document.getElementById('mainCssLink');
-      if (css && css.getAttribute('href') !== 'styles.css') css.href = 'styles.css';
+      if (css && css.getAttribute('href').indexOf('css/') === 0) css.href = 'styles.css?v=20261201b';
       var fav = document.getElementById('faviconLink');
       if (fav) fav.href = 'app-icon.png';
       var appleFav = document.getElementById('appleIconLink');
@@ -56,15 +56,15 @@
         'xlsx.full.min.js',
         'jspdf.umd.min.js',
         'jspdf.plugin.autotable.min.js',
-        'omr-layout.js',
-        'grading.js',
-        'omr-processor.js',
-        'pdf-template.js',
-        'overlay.js',
-        'camera.js',
-        'exporter.js',
-        'demo-generator.js',
-        'app.js'
+        'omr-layout.js?v=20261201b',
+        'grading.js?v=20261201b',
+        'omr-processor.js?v=20261201b',
+        'pdf-template.js?v=20261201b',
+        'overlay.js?v=20261201b',
+        'camera.js?v=20261201b',
+        'exporter.js?v=20261201b',
+        'demo-generator.js?v=20261201b',
+        'app.js?v=20261201b'
       ];
       seq.reduce(function (p, src) {
         return p.then(function () { return loadScript(src, false); });
@@ -257,11 +257,11 @@
 
       <!-- Photography Guidelines -->
       <div class="guide-banner">
-        <div class="guide-title">📸 Panduan Pemotretan Agar Deteksi Akurat</div>
+        <div class="guide-title">📸 Panduan Pemotretan (Acuan: LEMBAR JAWABAN PILIHAN GANDA FIX)</div>
         <div class="guide-items">
           <div class="guide-item"><span>☀️</span> <strong>Pencahayaan Cukup:</strong> Hindari bayangan gelap atau silau lampu pada kertas.</div>
-          <div class="guide-item"><span>📄</span> <strong>Lembar Rata:</strong> Letakkan kertas di meja datar, tidak terlipat/bergelombang.</div>
-          <div class="guide-item"><span>🔲</span> <strong>4 Penanda Terlihat:</strong> Pastikan keempat kotak hitam di sudut kertas masuk penuh di kamera.</div>
+          <div class="guide-item"><span>📄</span> <strong>Lembar Utuh &amp; Rata:</strong> Letakkan kertas rata di atas meja kontras (meja kayu/gelap) agar seluruh tepi kertas terlihat.</div>
+          <div class="guide-item"><span>✍️</span> <strong>Tanda Jawaban Jelas:</strong> Siswa menyilang (X), melingkari (O), atau mengarsir huruf A–E dengan pulpen/pensil tegas.</div>
           <div class="guide-item"><span>🎯</span> <strong>Fokus Tajam:</strong> Tahan kamera sejenak agar foto tidak buram sebelum menjepret.</div>
         </div>
       </div>
@@ -438,7 +438,7 @@
             <div class="corner-mark tr"></div>
             <div class="corner-mark bl"></div>
             <div class="corner-mark br"></div>
-            <span class="camera-hint">Posisikan 4 penanda sudut di dalam bingkai</span>
+            <span class="camera-hint">Posisikan seluruh lembar jawaban di dalam bingkai</span>
           </div>
         </div>
         <p id="cameraErrorMsg" class="error-banner hidden"></p>

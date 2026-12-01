@@ -18,7 +18,7 @@
   const { renderAnnotatedSheet } = ns.overlay;
   const { startCamera, captureVideoFrame, stopCamera } = ns.camera;
   const { exportToExcel, exportToPdf } = ns.exporter;
-  const { createSampleSheetCanvas, canvasToBlob } = ns.demo;
+  const { createFixedSchoolSampleCanvas, createSampleSheetCanvas, canvasToBlob } = ns.demo;
 
   const STORAGE_KEY = 'periksaljk_state_v1';
   const THEME_KEY = 'periksaljk_theme';
@@ -331,6 +331,7 @@
           id: replaceId || generateId(),
           name: studentName,
           status: 'ready',
+          sheetType: result.sheetType || 'auto4corner',
           errorMessage: null,
           answers: result.answers,
           warpedImageDataUrl: result.warpedImageDataUrl,
@@ -393,15 +394,17 @@
   }
 
   async function handleGenerateDemoSheets() {
+    const useFixedSchool = state.exam.questionCount <= 30;
     const samples = [
-      { name: 'Andi Pratama', cls: state.exam.className || 'IX-A', accuracyRate: 0.9, includeEmptyAndDouble: true, seed: 11 },
-      { name: 'Siti Rahma', cls: state.exam.className || 'IX-A', accuracyRate: 0.78, includeEmptyAndDouble: false, seed: 23 },
-      { name: 'Budi Hartono', cls: state.exam.className || 'IX-A', accuracyRate: 0.62, includeEmptyAndDouble: false, seed: 37 }
+      { name: 'Andi Pratama', cls: state.exam.className || 'X-A', accuracyRate: 0.9, includeEmptyAndDouble: true, seed: 11 },
+      { name: 'Siti Rahma', cls: state.exam.className || 'X-A', accuracyRate: 0.78, includeEmptyAndDouble: false, seed: 23 },
+      { name: 'Budi Hartono', cls: state.exam.className || 'X-A', accuracyRate: 0.62, includeEmptyAndDouble: false, seed: 37 }
     ];
 
     const items = [];
     for (const s of samples) {
-      const { canvas } = createSampleSheetCanvas(state.exam, {
+      const generator = useFixedSchool ? createFixedSchoolSampleCanvas : createSampleSheetCanvas;
+      const { canvas } = generator(state.exam, {
         studentName: s.name,
         studentClass: s.cls,
         accuracyRate: s.accuracyRate,

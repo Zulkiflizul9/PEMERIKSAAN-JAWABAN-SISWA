@@ -6,17 +6,17 @@
 
   function createDefaultExam() {
     const questionCount = 30;
-    const optionCount = 4;
+    const optionCount = 5;
     return {
       teacherName: 'Pak Zul',
-      examName: 'Ujian Tengah Semester',
-      className: 'IX-A',
+      examName: 'Penilaian Sumatif Akhir Semester',
+      className: 'X-A',
       subject: 'Matematika',
       questionCount,
       optionCount,
       weightMode: 'equal',
       weights: Array(questionCount).fill(1),
-      answerKey: Array(questionCount).fill('A').map((_, i) => ['A', 'B', 'C', 'D'][i % 4])
+      answerKey: Array(questionCount).fill('A').map((_, i) => ['A', 'B', 'C', 'D', 'E'][i % 5])
     };
   }
 

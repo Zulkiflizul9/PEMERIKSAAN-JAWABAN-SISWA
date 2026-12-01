@@ -1,11 +1,17 @@
 /**
  * Dynamic canvas overlay renderer for student answer sheets (green correct, red wrong, amber needs-check).
+ * Supports both LEMBAR JAWABAN PILIHAN GANDA FIX (fixedSchool) and 4-corner LJK (auto4corner).
  */
 (function (global) {
   const ns = (global.PeriksaLJK = global.PeriksaLJK || {});
 
   function renderAnnotatedSheet(canvas, student, exam) {
-    const { CANONICAL_WIDTH, CANONICAL_HEIGHT, computeSheetLayout } = ns.layout;
+    const {
+      CANONICAL_WIDTH,
+      CANONICAL_HEIGHT,
+      computeSheetLayout,
+      computeFixedSchoolLayout
+    } = ns.layout;
     const { resolveAnswerState } = ns.grading;
 
     return new Promise((resolve, reject) => {
@@ -25,7 +31,10 @@
 
         const scaleX = canvas.width / CANONICAL_WIDTH;
         const scaleY = canvas.height / CANONICAL_HEIGHT;
-        const layout = computeSheetLayout(exam.questionCount, exam.optionCount);
+        const layout =
+          student.sheetType === 'fixedSchool'
+            ? computeFixedSchoolLayout(exam.questionCount, exam.optionCount)
+            : computeSheetLayout(exam.questionCount, exam.optionCount);
 
         for (let i = 0; i < layout.questions.length; i++) {
           const q = layout.questions[i];
@@ -39,15 +48,15 @@
 
           const firstOpt = q.options[0];
           const lastOpt = q.options[q.options.length - 1];
-          const rowPadX = q.options[0].rPx * 1.4 * scaleX;
+          const rowPadX = q.options[0].rPx * 1.35 * scaleX;
           const rowLeft = (firstOpt.xPx * scaleX) - rowPadX;
           const rowRight = (lastOpt.xPx * scaleX) + rowPadX;
           const rowCenterY = q.centerYMm * 6 * scaleY;
-          const rowHalfH = (layout.rowHeightMm * 6 * 0.44) * scaleY;
+          const rowHalfH = (layout.rowHeightMm * 6 * 0.36) * scaleY;
 
           if (resolved.needsCheck) {
             ctx.save();
-            ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.20)';
             ctx.strokeStyle = 'rgba(217, 119, 6, 0.85)';
             ctx.lineWidth = 1.6;
             ctx.fillRect(rowLeft, rowCenterY - rowHalfH, rowRight - rowLeft, rowHalfH * 2);
@@ -65,21 +74,21 @@
 
             if (isSelected && isKey) {
               ctx.save();
-              ctx.fillStyle = 'rgba(22, 163, 74, 0.28)';
+              ctx.fillStyle = 'rgba(22, 163, 74, 0.25)';
               ctx.strokeStyle = '#16A34A';
               ctx.lineWidth = 2.6;
               ctx.beginPath();
-              ctx.arc(cx, cy, r * 1.18, 0, Math.PI * 2);
+              ctx.arc(cx, cy, r * 1.15, 0, Math.PI * 2);
               ctx.fill();
               ctx.stroke();
               ctx.restore();
             } else if (isSelected && key && !isKey) {
               ctx.save();
-              ctx.fillStyle = 'rgba(220, 38, 38, 0.28)';
+              ctx.fillStyle = 'rgba(220, 38, 38, 0.25)';
               ctx.strokeStyle = '#DC2626';
               ctx.lineWidth = 2.6;
               ctx.beginPath();
-              ctx.arc(cx, cy, r * 1.18, 0, Math.PI * 2);
+              ctx.arc(cx, cy, r * 1.15, 0, Math.PI * 2);
               ctx.fill();
               ctx.stroke();
               ctx.restore();
@@ -89,7 +98,7 @@
               ctx.strokeStyle = '#16A34A';
               ctx.lineWidth = 2.0;
               ctx.beginPath();
-              ctx.arc(cx, cy, r * 1.15, 0, Math.PI * 2);
+              ctx.arc(cx, cy, r * 1.12, 0, Math.PI * 2);
               ctx.stroke();
               ctx.restore();
             }
