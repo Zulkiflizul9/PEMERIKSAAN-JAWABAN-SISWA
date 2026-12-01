@@ -6,7 +6,7 @@
   <title>PEMERIKSAAN LEMBAR JAWABAN SISWA DENGAN PAK ZUL</title>
   <link id="faviconLink" rel="icon" type="image/png" href="assets/app-icon.png" />
   <link id="appleIconLink" rel="apple-touch-icon" href="assets/app-icon.png" />
-  <link id="mainCssLink" rel="stylesheet" href="css/styles.css?v=20261201c" onerror="this.onerror=null;this.href='styles.css?v=20261201c';" />
+  <link id="mainCssLink" rel="stylesheet" href="css/styles.css?v=20261201d" onerror="this.onerror=null;this.href='styles.css?v=20261201d';" />
   <script>
     try {
       var t = localStorage.getItem('periksaljk_theme');
@@ -17,21 +17,24 @@
   <script src="vendor/xlsx.full.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
   <script src="vendor/jspdf.plugin.autotable.min.js" defer></script>
+  <script src="vendor/pdf.min.js" defer></script>
+  <script src="vendor/pdf.worker.min.js" defer></script>
   <script src="vendor/opencv.js" async></script>
   <!-- Application Modules (compatible with both file:// and http://) -->
-  <script src="js/omr-layout.js?v=20261201c" defer></script>
-  <script src="js/grading.js?v=20261201c" defer></script>
-  <script src="js/omr-processor.js?v=20261201c" defer></script>
-  <script src="js/overlay.js?v=20261201c" defer></script>
-  <script src="js/camera.js?v=20261201c" defer></script>
-  <script src="js/exporter.js?v=20261201c" defer></script>
-  <script src="js/demo-generator.js?v=20261201c" defer></script>
-  <script src="js/app.js?v=20261201c" defer></script>
+  <script src="js/omr-layout.js?v=20261201d" defer></script>
+  <script src="js/grading.js?v=20261201d" defer></script>
+  <script src="js/omr-processor.js?v=20261201d" defer></script>
+  <script src="js/pdf-importer.js?v=20261201d" defer></script>
+  <script src="js/overlay.js?v=20261201d" defer></script>
+  <script src="js/camera.js?v=20261201d" defer></script>
+  <script src="js/exporter.js?v=20261201d" defer></script>
+  <script src="js/demo-generator.js?v=20261201d" defer></script>
+  <script src="js/app.js?v=20261201d" defer></script>
   <script>
     window.addEventListener('DOMContentLoaded', function () {
       if (window.PeriksaLJK && window.PeriksaLJK.grading) return;
       var css = document.getElementById('mainCssLink');
-      if (css && css.getAttribute('href').indexOf('css/') === 0) css.href = 'styles.css?v=20261201c';
+      if (css && css.getAttribute('href').indexOf('css/') === 0) css.href = 'styles.css?v=20261201d';
       var fav = document.getElementById('faviconLink');
       if (fav) fav.href = 'app-icon.png';
       var appleFav = document.getElementById('appleIconLink');
@@ -55,14 +58,17 @@
         'xlsx.full.min.js',
         'jspdf.umd.min.js',
         'jspdf.plugin.autotable.min.js',
-        'omr-layout.js?v=20261201c',
-        'grading.js?v=20261201c',
-        'omr-processor.js?v=20261201c',
-        'overlay.js?v=20261201c',
-        'camera.js?v=20261201c',
-        'exporter.js?v=20261201c',
-        'demo-generator.js?v=20261201c',
-        'app.js?v=20261201c'
+        'pdf.min.js',
+        'pdf.worker.min.js',
+        'omr-layout.js?v=20261201d',
+        'grading.js?v=20261201d',
+        'omr-processor.js?v=20261201d',
+        'pdf-importer.js?v=20261201d',
+        'overlay.js?v=20261201d',
+        'camera.js?v=20261201d',
+        'exporter.js?v=20261201d',
+        'demo-generator.js?v=20261201d',
+        'app.js?v=20261201d'
       ];
       seq.reduce(function (p, src) {
         return p.then(function () { return loadScript(src, false); });
@@ -268,13 +274,13 @@
       <div class="card upload-card">
         <div id="dropZone" class="drop-zone" tabindex="0">
           <div class="drop-icon">📤</div>
-          <h3>Seret &amp; Lepas Foto Lembar Jawaban di Sini</h3>
-          <p class="muted">Mendukung banyak file sekaligus (JPG / PNG). Nama file otomatis dijadikan nama awal siswa.</p>
+          <h3>Seret &amp; Lepas File PDF atau Foto Lembar Jawaban di Sini</h3>
+          <p class="muted">Mendukung file <strong>PDF (bisa banyak lembar siswa dalam 1 PDF sekaligus)</strong> serta foto JPG / PNG. Nama file otomatis dijadikan nama awal siswa.</p>
           <div class="upload-actions">
             <label class="btn btn-primary" for="fileInputMultiple">
-              📁 Pilih Banyak File (JPG/PNG)
+              📁 Pilih File PDF / Foto (JPG, PNG)
             </label>
-            <input id="fileInputMultiple" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+            <input id="fileInputMultiple" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" multiple hidden />
 
             <button id="btnOpenCamera" class="btn btn-secondary" type="button">
               📷 Ambil Foto dari Kamera
@@ -315,7 +321,7 @@
         <div class="card-body">
           <div id="studentUploadList" class="student-upload-list">
             <div class="empty-state">
-              <p>Belum ada lembar jawaban diunggah. Silakan pilih file foto, gunakan kamera, atau coba contoh lembar simulasi.</p>
+              <p>Belum ada lembar jawaban diunggah. Silakan pilih file PDF/foto, gunakan kamera, atau coba contoh lembar simulasi.</p>
             </div>
           </div>
         </div>
@@ -331,8 +337,9 @@
         </div>
         <div class="header-cta">
           <button id="btnBackToStep2" class="btn btn-outline" type="button">← Tambah Lembar</button>
+          <button id="btnExportAnnotatedPdf" class="btn btn-primary" type="button">📄 Unduh PDF Hasil Lembar Siswa</button>
+          <button id="btnExportPdf" class="btn btn-secondary" type="button">📑 PDF Rekap Tabel</button>
           <button id="btnExportExcel" class="btn btn-success" type="button">📊 Unduh Excel (.xlsx)</button>
-          <button id="btnExportPdf" class="btn btn-secondary" type="button">📑 Unduh Laporan PDF</button>
         </div>
       </div>
 
@@ -495,7 +502,10 @@
       </div>
       <div class="modal-footer">
         <span class="muted">Perubahan jawaban otomatis menghitung ulang nilai dan menyimpan ke browser.</span>
-        <button class="btn btn-primary" type="button" data-close-detail>Selesai</button>
+        <div class="modal-footer-actions">
+          <button id="btnDownloadDetailPdf" class="btn btn-secondary" type="button">📄 Unduh PDF Lembar Ini</button>
+          <button class="btn btn-primary" type="button" data-close-detail>Selesai</button>
+        </div>
       </div>
     </div>
   </div>

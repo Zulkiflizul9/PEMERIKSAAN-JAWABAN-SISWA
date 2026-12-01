@@ -14,9 +14,10 @@
     resolveAnswerState
   } = ns.grading;
   const { waitForOpenCV, processAnswerSheet } = ns.processor;
+  const { isPdfFile, renderPdfPagesStream } = ns.pdfImporter;
   const { renderAnnotatedSheet } = ns.overlay;
   const { startCamera, captureVideoFrame, stopCamera } = ns.camera;
-  const { exportToExcel, exportToPdf } = ns.exporter;
+  const { exportToExcel, exportToPdf, exportAnnotatedSheetsPdf } = ns.exporter;
   const { createFixedSchoolSampleCanvas, canvasToBlob } = ns.demo;
 
   const STORAGE_KEY = 'periksaljk_state_v1';
@@ -86,6 +87,7 @@
     tabAnalysis: document.getElementById('tabAnalysis'),
     recapTableBody: document.getElementById('recapTableBody'),
     analysisTableBody: document.getElementById('analysisTableBody'),
+    btnExportAnnotatedPdf: document.getElementById('btnExportAnnotatedPdf'),
     btnExportExcel: document.getElementById('btnExportExcel'),
     btnExportPdf: document.getElementById('btnExportPdf'),
 
@@ -104,6 +106,7 @@
     detailMiniStats: document.getElementById('detailMiniStats'),
     filterPills: Array.from(document.querySelectorAll('.filter-pill')),
     manualCorrectionList: document.getElementById('manualCorrectionList'),
+    btnDownloadDetailPdf: document.getElementById('btnDownloadDetailPdf'),
 
     templateModal: document.getElementById('templateModal')
   };
@@ -308,63 +311,56 @@
     showToast(`Berhasil menerapkan ${applied} kunci jawaban.`, 'success');
   }
 
-  async function processImageFiles(items) {
-    if (!items || items.length === 0) return;
+  async function scanSingleSource(source, studentName, replaceId = null, insertIndex = 0) {
+    await new Promise((r) => setTimeout(r, 20));
 
-    el.processingStatusBar.classList.remove('hidden');
-    let successCount = 0;
-    let errorCount = 0;
-
-    for (let idx = 0; idx < items.length; idx++) {
-      const { source, studentName, replaceId } = items[idx];
-      el.processingStatusText.textContent = `Memproses lembar ${idx + 1} dari ${items.length}: ${studentName}...`;
-
-      await new Promise((r) => setTimeout(r, 20));
-
-      let record;
-      try {
-        const result = await processAnswerSheet(source, state.exam);
-        record = {
-          id: replaceId || generateId(),
-          name: studentName,
-          status: 'ready',
-          sheetType: result.sheetType || 'fixedSchool',
-          errorMessage: null,
-          answers: result.answers,
-          warpedImageDataUrl: result.warpedImageDataUrl,
-          metrics: result.metrics,
-          createdAt: Date.now()
-        };
-        successCount++;
-      } catch (err) {
-        record = {
-          id: replaceId || generateId(),
-          name: studentName,
-          status: 'error',
-          errorMessage: err.message || 'Gagal memproses gambar lembar jawaban.',
-          answers: [],
-          warpedImageDataUrl: null,
-          createdAt: Date.now()
-        };
-        errorCount++;
-      }
-
-      if (replaceId) {
-        const existingIdx = state.students.findIndex((s) => s.id === replaceId);
-        if (existingIdx >= 0) {
-          state.students[existingIdx] = record;
-        } else {
-          state.students.unshift(record);
-        }
-      } else {
-        state.students.unshift(record);
-      }
-
-      renderUploadList();
+    let record;
+    let ok = false;
+    try {
+      const result = await processAnswerSheet(source, state.exam);
+      record = {
+        id: replaceId || generateId(),
+        name: studentName,
+        status: 'ready',
+        sheetType: result.sheetType || 'fixedSchool',
+        errorMessage: null,
+        answers: result.answers,
+        warpedImageDataUrl: result.warpedImageDataUrl,
+        metrics: result.metrics,
+        createdAt: Date.now()
+      };
+      ok = true;
+    } catch (err) {
+      record = {
+        id: replaceId || generateId(),
+        name: studentName,
+        status: 'error',
+        errorMessage: err.message || 'Gagal memproses gambar lembar jawaban.',
+        answers: [],
+        warpedImageDataUrl: null,
+        createdAt: Date.now()
+      };
     }
 
+    if (replaceId) {
+      const existingIdx = state.students.findIndex((s) => s.id === replaceId);
+      if (existingIdx >= 0) {
+        state.students[existingIdx] = record;
+      } else {
+        state.students.splice(insertIndex, 0, record);
+      }
+    } else {
+      state.students.splice(Math.min(insertIndex, state.students.length), 0, record);
+    }
+
+    renderUploadList();
+    return ok;
+  }
+
+  function finishBatchProcessing(successCount, errorCount) {
     el.processingStatusBar.classList.add('hidden');
     saveState();
+    if (state.currentStep === 3) renderResults();
 
     if (successCount > 0 && errorCount === 0) {
       showToast(`${successCount} lembar jawaban berhasil diperiksa.`, 'success');
@@ -375,19 +371,91 @@
     }
   }
 
+  async function processImageFiles(items) {
+    if (!items || items.length === 0) return;
+
+    el.processingStatusBar.classList.remove('hidden');
+    let successCount = 0;
+    let errorCount = 0;
+    let insertPos = 0;
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const { source, studentName, replaceId } = items[idx];
+      el.processingStatusText.textContent = `Memproses lembar ${idx + 1} dari ${items.length}: ${studentName}...`;
+      const ok = await scanSingleSource(source, studentName, replaceId || null, insertPos);
+      if (!replaceId) insertPos++;
+      if (ok) successCount++;
+      else errorCount++;
+    }
+
+    finishBatchProcessing(successCount, errorCount);
+  }
+
+  async function processUploadedFiles(files, replaceId = null, fixedName = null) {
+    if (!files || files.length === 0) return;
+
+    el.processingStatusBar.classList.remove('hidden');
+    let successCount = 0;
+    let errorCount = 0;
+    let insertPos = 0;
+
+    for (let fIdx = 0; fIdx < files.length; fIdx++) {
+      const file = files[fIdx];
+      const baseName = fixedName || extractNameFromFilename(file.name);
+
+      if (isPdfFile(file)) {
+        try {
+          el.processingStatusText.textContent = `Membuka file PDF "${file.name}"...`;
+          await renderPdfPagesStream(file, {
+            maxDim: 1800,
+            onDocumentOpen: (totalPages) => {
+              el.processingStatusText.textContent = `Ditemukan ${totalPages} halaman dalam PDF "${file.name}". Memulai pemeriksaan...`;
+            },
+            onPage: async ({ canvas, pageNum, totalPages }) => {
+              el.processingStatusText.textContent = `Memeriksa PDF "${file.name}" • Halaman ${pageNum} dari ${totalPages}...`;
+              const pageStudentName = totalPages === 1 ? baseName : `${baseName} - Hal ${pageNum}`;
+              const pageReplaceId = totalPages === 1 ? replaceId : null;
+              const ok = await scanSingleSource(canvas, pageStudentName, pageReplaceId, insertPos);
+              if (!pageReplaceId) insertPos++;
+              if (ok) successCount++;
+              else errorCount++;
+            }
+          });
+        } catch (err) {
+          state.students.splice(insertPos, 0, {
+            id: replaceId || generateId(),
+            name: baseName,
+            status: 'error',
+            errorMessage: err.message || `Gagal membaca file PDF "${file.name}".`,
+            answers: [],
+            warpedImageDataUrl: null,
+            createdAt: Date.now()
+          });
+          if (!replaceId) insertPos++;
+          errorCount++;
+          renderUploadList();
+        }
+      } else {
+        el.processingStatusText.textContent = `Memproses file ${fIdx + 1} dari ${files.length}: ${baseName}...`;
+        const ok = await scanSingleSource(file, baseName, replaceId, insertPos);
+        if (!replaceId) insertPos++;
+        if (ok) successCount++;
+        else errorCount++;
+      }
+    }
+
+    finishBatchProcessing(successCount, errorCount);
+  }
+
   function handleFileList(fileList) {
     const files = Array.from(fileList || []).filter(
-      (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(f.name)
+      (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|pdf)$/i.test(f.name) || f.type === 'application/pdf'
     );
     if (files.length === 0) {
-      showToast('Pilih file gambar berformat JPG atau PNG.', 'warning');
+      showToast('Pilih file PDF atau gambar berformat JPG / PNG.', 'warning');
       return;
     }
-    const items = files.map((file) => ({
-      source: file,
-      studentName: extractNameFromFilename(file.name)
-    }));
-    processImageFiles(items);
+    processUploadedFiles(files);
   }
 
   async function handleGenerateDemoSheets() {
@@ -413,12 +481,26 @@
     await processImageFiles(items);
   }
 
+  async function handleDownloadAnnotatedPdf(singleStudentId = null) {
+    try {
+      const res = await exportAnnotatedSheetsPdf(state.students, state.exam, { singleStudentId });
+      showToast(
+        singleStudentId
+          ? `PDF hasil lembar siswa berhasil diunduh (${res.filename}).`
+          : `PDF hasil lembar siswa (${res.pageCount} halaman) berhasil diunduh.`,
+        'success'
+      );
+    } catch (err) {
+      showToast(err.message || 'Gagal membuat PDF hasil lembar siswa.', 'warning');
+    }
+  }
+
   function renderUploadList() {
     el.uploadedCount.textContent = String(state.students.length);
     if (state.students.length === 0) {
       el.studentUploadList.innerHTML = `
         <div class="empty-state">
-          <p>Belum ada lembar jawaban diunggah. Silakan pilih file foto, gunakan kamera, atau coba contoh lembar simulasi.</p>
+          <p>Belum ada lembar jawaban diunggah. Silakan pilih file PDF/foto, gunakan kamera, atau coba contoh lembar simulasi.</p>
         </div>
       `;
       return;
@@ -482,18 +564,25 @@
         btnDetail.textContent = '🔍 Lihat / Koreksi';
         btnDetail.addEventListener('click', () => openDetailModal(student.id));
         actions.appendChild(btnDetail);
+
+        const btnPdfSingle = document.createElement('button');
+        btnPdfSingle.type = 'button';
+        btnPdfSingle.className = 'btn btn-secondary btn-sm';
+        btnPdfSingle.textContent = '📄 PDF Hasil';
+        btnPdfSingle.addEventListener('click', () => handleDownloadAnnotatedPdf(student.id));
+        actions.appendChild(btnPdfSingle);
       } else {
         const retryLabel = document.createElement('label');
         retryLabel.className = 'btn btn-secondary btn-sm';
         retryLabel.textContent = '🔄 Unggah Ulang';
         const retryInput = document.createElement('input');
         retryInput.type = 'file';
-        retryInput.accept = 'image/jpeg,image/png,image/webp';
+        retryInput.accept = 'image/jpeg,image/png,image/webp,application/pdf,.pdf';
         retryInput.hidden = true;
         retryInput.addEventListener('change', (e) => {
           const f = e.target.files && e.target.files[0];
           if (f) {
-            processImageFiles([{ source: f, studentName: student.name, replaceId: student.id }]);
+            processUploadedFiles([f], student.id, student.name);
           }
         });
         retryLabel.appendChild(retryInput);
@@ -564,9 +653,14 @@
               <td class="text-center"><strong>${grade.score}</strong></td>
               <td class="text-center">${statusBadge}</td>
               <td class="text-right">
-                <button class="btn btn-outline btn-sm btn-open-detail" data-id="${student.id}" type="button">
-                  ✏️ Koreksi / Detail
-                </button>
+                <div class="table-actions">
+                  <button class="btn btn-outline btn-sm btn-open-detail" data-id="${student.id}" type="button">
+                    ✏️ Koreksi / Detail
+                  </button>
+                  <button class="btn btn-secondary btn-sm btn-download-student-pdf" data-id="${student.id}" type="button">
+                    📄 PDF Hasil
+                  </button>
+                </div>
               </td>
             </tr>
           `;
@@ -575,6 +669,9 @@
 
       el.recapTableBody.querySelectorAll('.btn-open-detail').forEach((btn) => {
         btn.addEventListener('click', () => openDetailModal(btn.dataset.id));
+      });
+      el.recapTableBody.querySelectorAll('.btn-download-student-pdf').forEach((btn) => {
+        btn.addEventListener('click', () => handleDownloadAnnotatedPdf(btn.dataset.id));
       });
     }
 
@@ -924,6 +1021,10 @@
       });
     });
 
+    el.btnExportAnnotatedPdf.addEventListener('click', () => {
+      handleDownloadAnnotatedPdf(null);
+    });
+
     el.btnExportExcel.addEventListener('click', () => {
       try {
         exportToExcel(state.students, state.exam);
@@ -939,6 +1040,12 @@
         showToast('Laporan PDF berhasil diunduh.', 'success');
       } catch (err) {
         showToast(err.message, 'warning');
+      }
+    });
+
+    el.btnDownloadDetailPdf.addEventListener('click', () => {
+      if (state.detailStudentId) {
+        handleDownloadAnnotatedPdf(state.detailStudentId);
       }
     });
 

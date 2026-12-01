@@ -257,8 +257,176 @@
     doc.save(filename);
   }
 
+  async function exportAnnotatedSheetsPdf(students, exam, options = {}) {
+    if (!global.jspdf || !global.jspdf.jsPDF) {
+      throw new Error('Library jsPDF belum siap.');
+    }
+
+    const { singleStudentId = null, onProgress = null } = options;
+    const { gradeStudent } = ns.grading;
+    const { renderAnnotatedSheet } = ns.overlay;
+
+    const readyStudents = (students || []).filter(
+      (s) =>
+        s &&
+        s.status === 'ready' &&
+        s.warpedImageDataUrl &&
+        (!singleStudentId || s.id === singleStudentId)
+    );
+
+    if (readyStudents.length === 0) {
+      throw new Error('Belum ada lembar jawaban siswa yang siap diunduh sebagai PDF.');
+    }
+
+    const { jsPDF } = global.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const exportDate = new Date().toLocaleDateString('id-ID');
+
+    for (let i = 0; i < readyStudents.length; i++) {
+      const student = readyStudents[i];
+      if (typeof onProgress === 'function') {
+        onProgress(i + 1, readyStudents.length, student.name);
+      }
+      if (i > 0) doc.addPage();
+
+      const grade = gradeStudent(student, exam);
+      const canvas = document.createElement('canvas');
+      let dataUrl;
+      let imgRatio = 1260 / 1782;
+
+      try {
+        await renderAnnotatedSheet(canvas, student, exam);
+        if (canvas.width > 0 && canvas.height > 0) {
+          imgRatio = canvas.width / canvas.height;
+        }
+        dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+
+      // Header Banner (Dark Green matching app theme)
+      doc.setFillColor(10, 46, 34);
+      doc.roundedRect(8, 7, 194, 27, 2.2, 2.2, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(255, 255, 255);
+      doc.text('HASIL PEMERIKSAAN LEMBAR JAWABAN SISWA', 12, 12.8);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(209, 250, 229);
+      doc.text(`Tanggal: ${exportDate}`, 198, 12.8, { align: 'right' });
+
+      const metaLeft = `Nama Siswa: ${String(student.name || 'Tanpa Nama').slice(0, 34)}`;
+      const metaRight = [
+        exam.className ? `Kelas ${exam.className}` : null,
+        exam.subject,
+        exam.teacherName ? `Guru: ${exam.teacherName}` : null
+      ]
+        .filter(Boolean)
+        .join(' • ')
+        .slice(0, 56);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(255, 255, 255);
+      doc.text(metaLeft, 12, 18.2);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      doc.setTextColor(209, 250, 229);
+      doc.text(metaRight, 198, 18.2, { align: 'right' });
+
+      // Stat Pills Bar: BENAR | SALAH | KOSONG/GANDA | SKOR
+      const pillY = 21.5;
+      const pillH = 9.5;
+      const pills = [
+        { x: 12, w: 40, bg: [220, 252, 231], fg: [22, 101, 52], text: `BENAR: ${grade.correctCount}` },
+        { x: 55, w: 40, bg: [254, 226, 226], fg: [153, 27, 27], text: `SALAH: ${grade.wrongCount}` },
+        {
+          x: 98,
+          w: 50,
+          bg: [254, 243, 199],
+          fg: [146, 64, 14],
+          text: `KOSONG/GANDA: ${grade.emptyCount + grade.multipleCount}`
+        },
+        {
+          x: 151,
+          w: 47,
+          bg: [16, 185, 129],
+          fg: [255, 255, 255],
+          text: `SKOR: ${grade.score} / 100`
+        }
+      ];
+
+      pills.forEach((p) => {
+        doc.setFillColor(p.bg[0], p.bg[1], p.bg[2]);
+        doc.roundedRect(p.x, pillY, p.w, pillH, 1.5, 1.5, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.8);
+        doc.setTextColor(p.fg[0], p.fg[1], p.fg[2]);
+        doc.text(p.text, p.x + p.w / 2, pillY + 6.1, { align: 'center' });
+      });
+
+      // Annotated Answer Sheet fitted cleanly to page width & remaining height
+      const boxTop = 36.5;
+      const maxW = 194;
+      const maxH = 247;
+      let drawW = maxW;
+      let drawH = drawW / imgRatio;
+      if (drawH > maxH) {
+        drawH = maxH;
+        drawW = drawH * imgRatio;
+      }
+      const drawX = (210 - drawW) / 2;
+
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.35);
+      doc.rect(drawX - 0.5, boxTop - 0.5, drawW + 1, drawH + 1);
+      doc.addImage(dataUrl, 'JPEG', drawX, boxTop, drawW, drawH);
+
+      // Legend Footer
+      const legY = 289.5;
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setFillColor(22, 163, 74);
+      doc.circle(13, legY - 1, 1.3, 'F');
+      doc.setTextColor(22, 101, 52);
+      doc.text('Benar', 16, legY);
+
+      doc.setFillColor(220, 38, 38);
+      doc.circle(32, legY - 1, 1.3, 'F');
+      doc.setTextColor(153, 27, 27);
+      doc.text('Salah (Putus Hijau = Kunci)', 35, legY);
+
+      doc.setFillColor(217, 119, 6);
+      doc.circle(84, legY - 1, 1.3, 'F');
+      doc.setTextColor(146, 64, 14);
+      doc.text('Perlu Dicek / Kosong / Ganda', 87, legY);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        `Lembar ${i + 1} dari ${readyStudents.length}  •  ${exam.examName}`,
+        198,
+        legY,
+        { align: 'right' }
+      );
+    }
+
+    const filename = singleStudentId
+      ? `Hasil_Lembar_${sanitizeFileName(readyStudents[0].name)}.pdf`
+      : `Hasil_Lembar_Siswa_${sanitizeFileName(exam.examName)}_${sanitizeFileName(exam.subject)}.pdf`;
+
+    doc.save(filename);
+    return { filename, pageCount: readyStudents.length };
+  }
+
   ns.exporter = {
     exportToExcel,
-    exportToPdf
+    exportToPdf,
+    exportAnnotatedSheetsPdf
   };
 })(window);
